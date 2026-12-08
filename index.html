@@ -84,6 +84,18 @@ main {
   font-weight: 700;
 }
 .pane-header span { font-size: 12px; color: #617078; }
+.contents-setting { display: flex; align-items: center; gap: 6px; }
+.pane-header .contents-setting label { font-size: 12px; font-weight: 600; }
+.contents-setting select {
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1px solid var(--hope-divider);
+  border-radius: 5px;
+  background: var(--hope-paper);
+  color: var(--hope-text);
+  font: inherit;
+  font-size: 13px;
+}
 .hint {
   padding: 12px 20px;
   border-bottom: 1px solid var(--hope-divider);
@@ -167,7 +179,16 @@ textarea::placeholder { color: #617078; }
 
 <main>
   <section class="pane">
-    <div class="pane-header"><label for="input">文章编辑</label></div>
+    <div class="pane-header">
+      <label for="input">文章编辑</label>
+      <div class="contents-setting">
+        <label for="contents-setting">目录</label>
+        <select id="contents-setting" autocomplete="off" onchange="generate()">
+          <option value="off" selected>不显示目录</option>
+          <option value="on">显示目录</option>
+        </select>
+      </div>
+    </div>
     <details class="hint" open>
       <summary>排版语法</summary>
       <ul>
@@ -201,6 +222,7 @@ textarea::placeholder { color: #617078; }
 
 <script>
 const input = document.getElementById("input");
+const contentsSetting = document.getElementById("contents-setting");
 const articleTitle = document.getElementById("article-title");
 const output = document.getElementById("output");
 
@@ -248,8 +270,9 @@ const standardArticle = {
   listItem: "margin:0 0 4px;",
   contents: `margin:0 0 28px;padding:0 0 14px;border-bottom:1px solid ${hope.divider};`,
   contentsTitle: "margin:0 0 8px;font-size:14px;font-weight:700;",
-  contentsEntry: `margin:0 0 4px;font-size:14px;line-height:1.65;color:${hope.text};`,
-  contentsNumber: `color:${hope.muted};`
+  contentsEntry: "margin:0 0 6px;font-size:14px;line-height:1.65;",
+  contentsLink: `color:${hope.text};text-decoration:underline;`,
+  contentsNumber: `color:${hope.blue};`
 };
 
 const editorTheme = {
@@ -287,7 +310,7 @@ function parseBold(text) {
   return escapeHTML(text).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
 }
 
-function formatInline(text) {
+function formatInline(text, allowLinks = true) {
   // Keep existing simple HTML links while treating all other markup as text.
   const links = /<a\b[^<>]*?\s+href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))[^<>]*>(.*?)<\/a\s*>/gi;
   let html = "";
@@ -299,9 +322,11 @@ function formatInline(text) {
       "http:", "https:", "mailto:", "tel:"
     ]);
     html += parseBold(text.slice(offset, match.index));
-    html += url
-      ? `<a href="${escapeHTML(url)}" style="${standardArticle.link}">${parseBold(label)}</a>`
-      : parseBold(source);
+    if (url && allowLinks) {
+      html += `<a href="${escapeHTML(url)}" style="${standardArticle.link}">${parseBold(label)}</a>`;
+    } else {
+      html += parseBold(url ? label : source);
+    }
     offset = match.index + source.length;
   }
 
@@ -315,15 +340,23 @@ function generate() {
   articleTitle.innerHTML = parseBold(title);
 
   const body = lines.filter((line, index) => index !== articleTitleIndex);
-  // Additional single-hash headings from older drafts remain body chapters.
-  const chapters = body.filter(line => /^#{1,2} /.test(line));
+  const showContents = contentsSetting.value === "on";
   let contents = "";
+  let chapterNumber = 0;
   let html = "";
   let list = "";
 
-  if (chapters.length > 1) {
-    const entries = chapters.map((line, index) => `<p style="${standardArticle.contentsEntry}"><span style="${standardArticle.contentsNumber}">${String(index + 1).padStart(2, "0")}</span> &nbsp;${formatInline(line.replace(/^#{1,2} +/, ""))}</p>`);
-    contents = `<section style="${standardArticle.contents}"><p style="${standardArticle.contentsTitle}">目录</p>${entries.join("")}</section>`;
+  if (showContents) {
+    // Additional single-hash headings from older drafts remain body chapters.
+    const chapters = body.filter(line => /^#{1,2} /.test(line));
+    if (chapters.length) {
+      const entries = chapters.map((line, index) => {
+        const number = index + 1;
+        const label = formatInline(line.replace(/^#{1,2} +/, ""), false);
+        return `<p style="${standardArticle.contentsEntry}"><a href="#hope-chapter-${number}" style="${standardArticle.contentsLink}"><span style="${standardArticle.contentsNumber}">${String(number).padStart(2, "0")}</span> &nbsp;${label}</a></p>`;
+      });
+      contents = `<section style="${standardArticle.contents}"><p style="${standardArticle.contentsTitle}">目录</p>${entries.join("")}</section>`;
+    }
   }
 
   for (const line of body) {
@@ -357,16 +390,18 @@ function generate() {
     } else if (heading) {
       const level = Math.max(2, heading[1].length);
       const tag = `h${level}`;
+      let anchor = "";
       if (level === 2) {
         html += contents;
         contents = "";
+        if (showContents) anchor = ` id="hope-chapter-${++chapterNumber}"`;
       }
       const headingText = formatInline(heading[2]);
       // An inline span preserves the lighter weight when Chromium pastes the heading.
       const content = level === 4
         ? `<span style="${standardArticle.subheadingText}">${headingText}</span>`
         : headingText;
-      html += `<${tag} style="${standardArticle.headings[tag]}">${content}</${tag}>`;
+      html += `<${tag}${anchor} style="${standardArticle.headings[tag]}">${content}</${tag}>`;
       if (level === 2) html += `<section style="${standardArticle.chapterRule}"></section>`;
     } else if (line.startsWith("!!")) {
       html += `<p style="${standardArticle.highlight}">${formatInline(line.slice(2).trim())}</p>`;
@@ -385,6 +420,23 @@ function generate() {
   output.innerHTML = html ? `<section style="${escapeHTML(standardArticle.container)}">${html}</section>` : "";
 }
 
+function copyWithChapterLinks() {
+  // Writing through a copy event avoids attaching the tool URL to fragment links.
+  const onCopy = event => {
+    event.clipboardData.setData("text/html", output.innerHTML);
+    event.clipboardData.setData("text/plain", output.innerText);
+    event.preventDefault();
+  };
+  document.addEventListener("copy", onCopy, {once: true});
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    document.removeEventListener("copy", onCopy);
+  }
+}
+
 async function copyHTML() {
   if (!output.hasChildNodes()) {
     alert("暂无正文可复制。");
@@ -392,9 +444,12 @@ async function copyHTML() {
   }
 
   try {
-    const html = new Blob([output.innerHTML], {type: "text/html"});
-    const plain = new Blob([output.innerText], {type: "text/plain"});
-    await navigator.clipboard.write([new ClipboardItem({"text/html": html, "text/plain": plain})]);
+    const hasChapterLinks = output.querySelector('a[href^="#hope-chapter-"]');
+    if (!hasChapterLinks || !copyWithChapterLinks()) {
+      const html = new Blob([output.innerHTML], {type: "text/html"});
+      const plain = new Blob([output.innerText], {type: "text/plain"});
+      await navigator.clipboard.write([new ClipboardItem({"text/html": html, "text/plain": plain})]);
+    }
     alert("复制成功");
   } catch {
     alert("复制失败，请检查浏览器的剪贴板权限。");
@@ -403,6 +458,7 @@ async function copyHTML() {
 
 function clearText() {
   input.value = "";
+  contentsSetting.value = "off";
   generate();
 }
 
