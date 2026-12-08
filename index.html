@@ -84,6 +84,39 @@ main {
   font-weight: 700;
 }
 .pane-header span { font-size: 12px; color: #617078; }
+.style-settings {
+  display: flex;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 8px 10px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--hope-divider);
+}
+.style-settings label { flex: 1; cursor: pointer; }
+.style-settings input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+}
+.style-settings span {
+  display: block;
+  padding: 7px 3px;
+  border-radius: 4px;
+  font-size: 12px;
+  text-align: center;
+}
+.style-settings input:checked + span {
+  color: var(--hope-blue);
+  background: var(--hope-surface);
+  font-weight: 600;
+}
+.style-settings input:focus-visible + span {
+  outline: 2px solid var(--hope-blue);
+  outline-offset: -2px;
+}
 .contents-setting { display: flex; align-items: center; gap: 6px; }
 .pane-header .contents-setting label { font-size: 12px; font-weight: 600; }
 .contents-setting select {
@@ -213,6 +246,11 @@ textarea::placeholder { color: #617078; }
   </section>
   <section class="pane">
     <div class="pane-header"><h2>实时预览</h2><span>公众号阅读宽度</span></div>
+    <fieldset class="style-settings" aria-label="排版方案" onchange="generate()">
+      <label><input type="radio" name="article-style" value="a" autocomplete="off" checked><span>现有版 A</span></label>
+      <label><input type="radio" name="article-style" value="b" autocomplete="off"><span>清新编辑版 B</span></label>
+      <label><input type="radio" name="article-style" value="c" autocomplete="off"><span>品牌编辑版 C</span></label>
+    </fieldset>
     <div class="preview">
       <article class="article-preview">
         <h1 id="article-title"></h1>
@@ -252,6 +290,7 @@ const standardArticle = {
   container: `font-family:${hope.font};${bodyText}overflow-wrap:break-word;word-wrap:break-word;`,
   title: `margin:0 0 ${hope.paragraphGap};color:#24343E;font-size:26px;line-height:1.4;font-weight:700;overflow-wrap:anywhere;`,
   paragraph,
+  paragraphGap: hope.paragraphGap,
   headings: {
     h2: `margin:36px 0 10px;color:${hope.text};font-size:21px;line-height:1.45;font-weight:700;`,
     h3: `margin:26px 0 10px;color:${hope.text};font-size:18px;line-height:1.5;font-weight:700;`,
@@ -284,6 +323,40 @@ const standardArticle = {
   contentsNumber: `color:${hope.blue};`
 };
 
+const editorialBodyText = `color:${hope.text};font-size:${hope.bodySize};font-weight:400;letter-spacing:0.5px;line-height:1.95;`;
+const editorialParagraphGap = "24px";
+const editorialParagraph = `margin:0 0 ${editorialParagraphGap};${editorialBodyText}`;
+const editorialArticle = {
+  ...standardArticle,
+  container: `font-family:${hope.font};${editorialBodyText}background-color:${hope.paper};overflow-wrap:break-word;word-wrap:break-word;`,
+  title: "margin:0 0 24px;color:#24343E;font-size:25px;line-height:1.42;font-weight:600;overflow-wrap:anywhere;",
+  paragraph: editorialParagraph,
+  paragraphGap: editorialParagraphGap,
+  headings: {
+    h2: `margin:40px 0 20px;color:${hope.blue};font-size:19px;line-height:1.5;font-weight:500;`,
+    h3: `margin:28px 0 16px;color:${hope.text};font-size:17px;line-height:1.55;font-weight:500;`,
+    h4: `margin:20px 0 12px;color:${hope.text};font-size:16px;line-height:1.6;font-weight:500;`
+  },
+  subheadingText: "",
+  chapterRule: "",
+  quoteText: `margin:0;${editorialBodyText}`,
+  reflectionText: `margin:0;${editorialBodyText}`,
+  highlight: `${editorialParagraph}padding:10px 14px;background-color:${hope.emphasis};font-weight:600;`,
+  image: "display:block;width:100%;max-width:100%;height:auto;margin:0 auto;",
+  list: `${editorialParagraph}padding:0 0 0 24px;`
+};
+
+const articleStyles = {
+  a: standardArticle,
+  b: editorialArticle,
+  c: {
+    ...editorialArticle,
+    headings: { ...editorialArticle.headings, h2: `${editorialArticle.headings.h2}padding-left:12px;` },
+    // The negative margin places a real 3px rule in the gutter and aligns wrapped text.
+    chapterMarker: `<span aria-hidden="true" style="display:inline-block;width:0;height:19px;border-left:3px solid ${hope.yellow};margin:4px 9px 0 -12px;vertical-align:top;font-size:0;line-height:0;">&nbsp;</span>`
+  }
+};
+
 const editorTheme = {
   font: hope.font,
   text: hope.text,
@@ -298,7 +371,6 @@ const editorTheme = {
 for (const [name, value] of Object.entries(editorTheme)) {
   document.documentElement.style.setProperty(`--hope-${name}`, value);
 }
-articleTitle.style.cssText = standardArticle.title;
 
 const escapedCharacters = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
 
@@ -343,6 +415,8 @@ function formatInline(text, allowLinks = true) {
 }
 
 function generate() {
+  const style = articleStyles[document.querySelector('input[name="article-style"]:checked').value];
+  articleTitle.style.cssText = style.title;
   const lines = input.value.replace(/\r/g, "").split("\n").map(line => line.trim());
   const articleTitleIndex = lines.findIndex(line => line.startsWith("# "));
   const title = articleTitleIndex < 0 ? "" : lines[articleTitleIndex].slice(2).trim();
@@ -362,9 +436,9 @@ function generate() {
       const entries = chapters.map((line, index) => {
         const number = index + 1;
         const label = formatInline(line.replace(/^#{1,2} +/, ""), false);
-        return `<p style="${standardArticle.contentsEntry}"><a href="#hope-chapter-${number}" style="${standardArticle.contentsLink}"><span style="${standardArticle.contentsNumber}">${String(number).padStart(2, "0")}</span> &nbsp;${label}</a></p>`;
+        return `<p style="${style.contentsEntry}"><a href="#hope-chapter-${number}" style="${style.contentsLink}"><span style="${style.contentsNumber}">${String(number).padStart(2, "0")}</span> &nbsp;${label}</a></p>`;
       });
-      contents = `<section style="${standardArticle.contents}"><p style="${standardArticle.contentsTitle}">目录</p>${entries.join("")}</section>`;
+      contents = `<section style="${style.contents}"><p style="${style.contentsTitle}">目录</p>${entries.join("")}</section>`;
     }
   }
 
@@ -379,7 +453,7 @@ function generate() {
     if (list !== nextList) {
       if (list) html += `</${list}>`;
       if (nextList) {
-        html += `<${nextList} style="${standardArticle.list}list-style-type:${standardArticle.listMarker[nextList]};">`;
+        html += `<${nextList} style="${style.list}list-style-type:${style.listMarker[nextList]};">`;
       }
       list = nextList;
     }
@@ -388,25 +462,25 @@ function generate() {
 
     if (list) {
       const item = numbered ? line.slice(numbered[0].length).trimStart() : line.slice(2);
-      html += `<li style="${standardArticle.listItem}">${formatInline(item)}</li>`;
+      html += `<li style="${style.listItem}">${formatInline(item)}</li>`;
     } else if (line.startsWith("[图片]")) {
       const source = line.slice(4).trim();
       const url = safeURL(source.replace(/&amp;/gi, "&"), ["http:", "https:", "blob:", "data:"]);
       const imageURL = /^(?:https?:|blob:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i.test(url);
       if (imageURL) {
-        const image = `<img src="${escapeHTML(url)}" alt="" style="${standardArticle.image}">`;
+        const image = `<img src="${escapeHTML(url)}" alt="" style="${style.image}">`;
         if (nextLine.startsWith("[图注]")) {
           const caption = formatInline(nextLine.slice(4).trim());
-          html += `<section style="${standardArticle.imageBlock}"><p style="margin:0;">${image}</p><p style="${standardArticle.pairedCaption}${standardArticle.caption}">${caption}</p></section>`;
+          html += `<section style="${style.imageBlock}"><p style="margin:0;">${image}</p><p style="${style.pairedCaption}${style.caption}">${caption}</p></section>`;
           index++;
         } else {
-          html += `<p style="${standardArticle.imageBlock}">${image}</p>`;
+          html += `<p style="${style.imageBlock}">${image}</p>`;
         }
       } else {
-        html += `<p style="${standardArticle.paragraph}">${escapeHTML(line)}</p>`;
+        html += `<p style="${style.paragraph}">${escapeHTML(line)}</p>`;
       }
     } else if (line.startsWith("[图注]")) {
-      html += `<p style="margin:0 0 ${hope.paragraphGap};${standardArticle.caption}">${formatInline(line.slice(4).trim())}</p>`;
+      html += `<p style="margin:0 0 ${style.paragraphGap};${style.caption}">${formatInline(line.slice(4).trim())}</p>`;
     } else if (heading) {
       const level = Math.max(2, heading[1].length);
       const tag = `h${level}`;
@@ -417,36 +491,37 @@ function generate() {
         if (showContents) anchor = ` id="hope-chapter-${++chapterNumber}"`;
       }
       const headingText = formatInline(heading[2]);
-      // An inline span preserves the lighter weight when Chromium pastes the heading.
-      const content = level === 4
-        ? `<span style="${standardArticle.subheadingText}">${headingText}</span>`
+      // Keep the existing A subheading span for its 600 weight on rich-text paste.
+      const content = level === 4 && style.subheadingText
+        ? `<span style="${style.subheadingText}">${headingText}</span>`
         : headingText;
-      html += `<${tag}${anchor} style="${standardArticle.headings[tag]}">${content}</${tag}>`;
-      if (level === 2) html += `<section style="${standardArticle.chapterRule}"></section>`;
+      const marker = level === 2 ? (style.chapterMarker ?? "") : "";
+      html += `<${tag}${anchor} style="${style.headings[tag]}">${marker}${content}</${tag}>`;
+      if (level === 2 && style.chapterRule) html += `<section style="${style.chapterRule}"></section>`;
     } else if (line.startsWith("!!")) {
-      html += `<p style="${standardArticle.highlight}">${formatInline(line.slice(2).trim())}</p>`;
+      html += `<p style="${style.highlight}">${formatInline(line.slice(2).trim())}</p>`;
     } else if (line.startsWith("> ")) {
       let source = "";
       if (nextLine.startsWith("[出处]") && nextLine.slice(4).trim()) {
-        source = `<p style="${standardArticle.quoteSource}">${formatInline(nextLine.slice(4).trim())}</p>`;
+        source = `<p style="${style.quoteSource}">${formatInline(nextLine.slice(4).trim())}</p>`;
         index++;
       }
-      html += `<blockquote style="${standardArticle.quote}"><p style="${standardArticle.quoteText}">${formatInline(line.slice(2))}</p>${source}</blockquote>`;
+      html += `<blockquote style="${style.quote}"><p style="${style.quoteText}">${formatInline(line.slice(2))}</p>${source}</blockquote>`;
     } else if (line.startsWith("[思考]") && line.slice(4).trim()) {
-      html += `<section style="${standardArticle.reflection}"><p style="${standardArticle.reflectionTitle}">思考提示</p><p style="${standardArticle.reflectionText}">${formatInline(line.slice(4).trim())}</p></section>`;
+      html += `<section style="${style.reflection}"><p style="${style.reflectionTitle}">思考提示</p><p style="${style.reflectionText}">${formatInline(line.slice(4).trim())}</p></section>`;
     } else if (line.startsWith("【") && line.endsWith("】")) {
       const label = line.replace(/[【】]/g, "");
-      const marker = ["实践", "行动"].includes(label) ? standardArticle.actionLabel : "";
-      html += `<p style="${standardArticle.label}${marker}">${formatInline(label)}</p>`;
+      const marker = ["实践", "行动"].includes(label) ? style.actionLabel : "";
+      html += `<p style="${style.label}${marker}">${formatInline(label)}</p>`;
     } else if (line === "---") {
-      html += `<hr style="${standardArticle.divider}">`;
+      html += `<hr style="${style.divider}">`;
     } else {
-      html += `<p style="${standardArticle.paragraph}">${formatInline(line)}</p>`;
+      html += `<p style="${style.paragraph}">${formatInline(line)}</p>`;
     }
   }
 
   if (list) html += `</${list}>`;
-  output.innerHTML = html ? `<section style="${escapeHTML(standardArticle.container)}">${html}</section>` : "";
+  output.innerHTML = html ? `<section style="${escapeHTML(style.container)}">${html}</section>` : "";
 }
 
 function copyWithChapterLinks() {
