@@ -101,6 +101,41 @@ main {
   font: inherit;
   font-size: 13px;
 }
+.component-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--hope-divider);
+}
+.component-tools button { min-height: 34px; padding: 0 9px; }
+.component-tools button:disabled { color: #7C878D; cursor: default; }
+.component-tools p { flex-basis: 100%; margin: 0; color: #617078; font-size: 12px; }
+.component-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  border: 1px solid var(--hope-divider);
+  border-radius: 8px;
+  background: var(--hope-paper);
+  color: var(--hope-text);
+}
+.component-dialog::backdrop { background: rgb(28 41 48 / 35%); }
+.component-dialog h2 { margin: 0 0 16px; font-size: 18px; }
+.component-dialog label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.component-dialog input, .component-dialog textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  border: 1px solid #d7dfe4;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+}
+.component-dialog textarea { height: 122px; resize: vertical; }
+.component-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.component-dialog__actions button { min-height: 36px; padding: 0 10px; }
 .hint {
   padding: 12px 20px;
   border-bottom: 1px solid var(--hope-divider);
@@ -200,6 +235,13 @@ textarea::placeholder { color: #617078; }
         </div>
       </div>
     </div>
+    <div class="component-tools" role="group" aria-label="文章组件">
+      <button type="button" data-insert-component="quote">插入引语</button>
+      <button type="button" data-insert-component="image">插入图片</button>
+      <button type="button" data-insert-component="discussion">插入讨论</button>
+      <button type="button" id="edit-component" disabled>编辑当前组件</button>
+      <p>将光标放入组件，即可重新编辑。</p>
+    </div>
     <details class="hint" open>
       <summary>排版语法</summary>
       <ul>
@@ -210,7 +252,8 @@ textarea::placeholder { color: #617078; }
         <li><code>!!</code> 金句</li>
         <li><code>&gt;</code> 重点引语</li>
         <li><code>[出处]</code> 接在引语下一行</li>
-        <li><code>[思考]</code> 提示内容</li>
+        <li><code>[思考]</code> 单行提示</li>
+        <li><code>[讨论]</code> 标题，下一行用 <code>|</code> 写内容</li>
         <li><code>【标签】</code>（实践、行动用绿色标记）</li>
         <li><code>---</code> 分割线</li>
         <li><code>- * +</code> 列表</li>
@@ -233,12 +276,46 @@ textarea::placeholder { color: #617078; }
   </section>
 </main>
 
+<dialog id="component-dialog" class="component-dialog" aria-labelledby="component-heading">
+  <form id="component-form">
+    <h2 id="component-heading"></h2>
+    <div id="component-url-field" hidden>
+      <label for="component-url">图片链接</label>
+      <input id="component-url" type="text" inputmode="url" placeholder="https://…" autocomplete="off">
+    </div>
+    <div id="component-text-field">
+      <label for="component-text">内容</label>
+      <textarea id="component-text" rows="4"></textarea>
+    </div>
+    <label for="component-detail" id="component-detail-label"></label>
+    <input id="component-detail" type="text" autocomplete="off">
+    <div class="component-dialog__actions">
+      <button type="button" id="remove-component" hidden>删除组件</button>
+      <button type="button" id="unwrap-quote" hidden>恢复普通正文</button>
+      <button type="button" id="cancel-component">取消</button>
+      <button type="submit" id="save-component" class="primary">插入</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 const input = document.getElementById("input");
 const numberSetting = document.getElementById("number-setting");
 const contentsSetting = document.getElementById("contents-setting");
 const articleTitle = document.getElementById("article-title");
 const output = document.getElementById("output");
+const editComponentButton = document.getElementById("edit-component");
+const componentDialog = document.getElementById("component-dialog");
+const componentForm = document.getElementById("component-form");
+const componentURL = document.getElementById("component-url");
+const componentText = document.getElementById("component-text");
+const componentDetail = document.getElementById("component-detail");
+const componentLabels = {
+  quote: { name: "重点引语", detail: "出处或人物身份（可选）" },
+  image: { name: "图片与图注", detail: "图注（可选）" },
+  discussion: { name: "思考与讨论", detail: "小标题（可选）" }
+};
+let activeComponent = null;
 
 // The editor and standard article share these design values. Body HTML gets
 // resolved inline declarations so it does not depend on this page's CSS.
@@ -312,6 +389,7 @@ for (const [name, value] of Object.entries(editorTheme)) {
   document.documentElement.style.setProperty(`--hope-${name}`, value);
 }
 
+const blockMarker = /^(?:#{1,4} |>|!!|---$|[-*+] |\d+\.|【.*】$|\[(?:图片|图注|出处|讨论|思考)\]|\|(?: |$)|\\)/;
 const escapedCharacters = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
 
 function escapeHTML(text) {
@@ -354,6 +432,182 @@ function formatInline(text, allowLinks = true) {
   return html + parseBold(text.slice(offset));
 }
 
+function imageSource(value) {
+  if (!value.trim()) return "";
+  const url = safeURL(value.replace(/&amp;/gi, "&"), ["http:", "https:", "blob:", "data:"]);
+  return /^(?:https?:|blob:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i.test(url) ? url : "";
+}
+
+// Share block boundaries between rendering and the editor actions.
+function readComponent(lines, start) {
+  const line = lines[start].trim();
+  const next = lines[start + 1]?.trim() ?? "";
+  if (line.startsWith("[图片]")) {
+    const caption = next.startsWith("[图注]");
+    return { type: "image", end: start + Number(caption), text: line.slice(4).trim(),
+      detail: caption ? next.slice(4).trim() : "", caption };
+  }
+
+  if (/^>(?: |$)/.test(line)) {
+    const text = [];
+    let end = start;
+    while (end < lines.length && /^>(?: |$)/.test(lines[end].trim())) {
+      text.push(lines[end].trim().slice(1).trim());
+      end++;
+    }
+    const source = lines[end]?.trim() ?? "";
+    const detail = source.startsWith("[出处]") ? source.slice(4).trim() : "";
+    if (text.some(Boolean)) {
+      return { type: "quote", end: detail ? end : end - 1, text: text.join("\n"), detail };
+    }
+  }
+
+  if (line.startsWith("[讨论]")) {
+    const text = [];
+    let end = start + 1;
+    while (end < lines.length && /^\|(?: |$)/.test(lines[end].trim())) {
+      text.push(lines[end].trim().slice(1).trim());
+      end++;
+    }
+    if (text.some(Boolean)) {
+      return { type: "discussion", end: end - 1, text: text.join("\n"), detail: line.slice(4).trim() };
+    }
+  }
+
+  if (line.startsWith("[思考]") && line.slice(4).trim()) {
+    return { type: "discussion", end: start, text: line.slice(4).trim(), detail: "思考提示" };
+  }
+  return null;
+}
+
+function renderComponent(component) {
+  const { type, text, detail, caption } = component;
+  const style = articleStyle;
+  if (type === "image") {
+    const url = imageSource(text);
+    if (!url) return "";
+    const image = `<img src="${escapeHTML(url)}" alt="" style="${style.image}">`;
+    return caption
+      ? `<section style="${style.imageBlock}"><p style="margin:0;">${image}</p><p style="${style.pairedCaption}${style.caption}">${formatInline(detail)}</p></section>`
+      : `<p style="${style.imageBlock}">${image}</p>`;
+  }
+
+  const content = text.split("\n").map(line => formatInline(line)).join("<br>");
+  if (type === "quote") {
+    const source = detail ? `<p style="${style.quoteSource}">${formatInline(detail)}</p>` : "";
+    return `<blockquote style="${style.quote}"><p style="${style.quoteText}">${content}</p>${source}</blockquote>`;
+  }
+  const heading = detail ? `<p style="${style.reflectionTitle}">${formatInline(detail)}</p>` : "";
+  return `<section style="${style.reflection}">${heading}<p style="${style.reflectionText}">${content}</p></section>`;
+}
+
+function componentAtCursor(selectionStart = input.selectionStart, selectionEnd = input.selectionEnd) {
+  const lines = input.value.split("\n");
+  let start = 0;
+  for (let index = 0; index < lines.length && start <= selectionStart; index++) {
+    const component = readComponent(lines, index);
+    const endLine = component?.end ?? index;
+    let end = start + lines[index].length;
+    for (let line = index + 1; line <= endLine; line++) end += 1 + lines[line].length;
+    if (component && selectionStart >= start && selectionEnd <= end) {
+      return { ...component, start, end };
+    }
+    index = endLine;
+    start = end + 1;
+  }
+  return null;
+}
+
+function updateComponentTools() {
+  editComponentButton.disabled = !componentAtCursor();
+}
+
+function openComponent(type, component = null) {
+  const at = input.value.indexOf("\n", input.selectionEnd);
+  const position = componentAtCursor(input.selectionEnd, input.selectionEnd)?.end ?? (at < 0 ? input.value.length : at);
+  activeComponent = { type, component, position };
+  const isImage = type === "image";
+  const field = isImage ? componentURL : componentText;
+  document.getElementById("component-heading").textContent = (component ? "编辑" : "插入") + componentLabels[type].name;
+  document.getElementById("component-detail-label").textContent = componentLabels[type].detail;
+  document.getElementById("component-url-field").hidden = !isImage;
+  document.getElementById("component-text-field").hidden = isImage;
+  componentURL.required = isImage;
+  componentText.required = !isImage;
+  componentForm.reset();
+  componentURL.setCustomValidity("");
+  componentText.setCustomValidity("");
+  field.value = component?.text ?? "";
+  componentDetail.value = component?.detail ?? "";
+  document.getElementById("remove-component").hidden = !component;
+  document.getElementById("unwrap-quote").hidden = !(component && type === "quote");
+  document.getElementById("save-component").textContent = component ? "保存" : "插入";
+  componentDialog.showModal();
+  field.focus();
+}
+
+function writeComponent(replacement) {
+  const { component, position } = activeComponent;
+  const start = component?.start ?? position;
+  const end = component?.end ?? position;
+  const before = input.value.slice(0, start);
+  const after = input.value.slice(end);
+  const prefix = !component && before ? "\n\n".slice(before.match(/\n{0,2}$/)[0].length) : "";
+  const suffix = !component && after ? "\n\n".slice(after.match(/^\n{0,2}/)[0].length) : "";
+  input.setRangeText(prefix + replacement + suffix, start, end, "end");
+  componentDialog.close();
+  input.focus();
+  input.setSelectionRange(start + prefix.length, start + prefix.length);
+  generate();
+}
+
+componentForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const { type } = activeComponent;
+  const field = type === "image" ? componentURL : componentText;
+  const text = field.value.trim();
+  const detail = componentDetail.value.trim();
+  if (!text || (type === "image" && !imageSource(text))) {
+    field.setCustomValidity(type === "image" ? "请输入有效的图片链接。" : "请输入内容。");
+    field.reportValidity();
+    return;
+  }
+
+  let replacement;
+  if (type === "quote") {
+    replacement = text.split("\n").map(line => "> " + line).join("\n");
+    if (detail) replacement += "\n[出处] " + detail;
+  } else if (type === "image") {
+    replacement = "[图片] " + text;
+    if (detail) replacement += "\n[图注] " + detail;
+  } else {
+    replacement = "[讨论]" + (detail ? " " + detail : "") + "\n" +
+      text.split("\n").map(line => "| " + line).join("\n");
+  }
+  writeComponent(replacement);
+});
+
+for (const field of [componentURL, componentText]) {
+  field.addEventListener("input", () => field.setCustomValidity(""));
+}
+for (const button of document.querySelectorAll("[data-insert-component]")) {
+  button.addEventListener("click", () => openComponent(button.dataset.insertComponent));
+}
+for (const event of ["click", "keyup", "select", "selectionchange", "focus"]) {
+  input.addEventListener(event, updateComponentTools);
+}
+editComponentButton.addEventListener("click", () => {
+  const component = componentAtCursor();
+  if (component) openComponent(component.type, component);
+});
+document.getElementById("remove-component").addEventListener("click", () => writeComponent(""));
+document.getElementById("unwrap-quote").addEventListener("click", () => {
+  const { text, detail } = activeComponent.component;
+  const plain = detail ? text + "\n" + detail : text;
+  writeComponent(plain.split("\n").map(line => blockMarker.test(line) ? "\\" + line : line).join("\n"));
+});
+document.getElementById("cancel-component").addEventListener("click", () => componentDialog.close());
+
 function generate() {
   const style = articleStyle;
   articleTitle.style.cssText = style.title;
@@ -362,7 +616,7 @@ function generate() {
   const title = articleTitleIndex < 0 ? "" : lines[articleTitleIndex].slice(2).trim();
   articleTitle.innerHTML = parseBold(title);
 
-  const body = lines.filter((line, index) => index !== articleTitleIndex);
+  const body = lines.map((line, index) => index === articleTitleIndex ? "" : line);
   const showContents = contentsSetting.value === "on";
   const showNumbers = numberSetting.checked;
   let contents = "";
@@ -385,7 +639,7 @@ function generate() {
 
   for (let index = 0; index < body.length; index++) {
     const line = body[index];
-    const nextLine = body[index + 1] ?? "";
+    const component = readComponent(body, index);
     const heading = /^(#{1,4}) +(.+)$/.exec(line);
     const numbered = /^\d+\./.exec(line);
     const bulleted = /^[-*+] /.test(line);
@@ -404,19 +658,13 @@ function generate() {
     if (list) {
       const item = numbered ? line.slice(numbered[0].length).trimStart() : line.slice(2);
       html += `<li style="${style.listItem}">${formatInline(item)}</li>`;
-    } else if (line.startsWith("[图片]")) {
-      const source = line.slice(4).trim();
-      const url = safeURL(source.replace(/&amp;/gi, "&"), ["http:", "https:", "blob:", "data:"]);
-      const imageURL = /^(?:https?:|blob:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i.test(url);
-      if (imageURL) {
-        const image = `<img src="${escapeHTML(url)}" alt="" style="${style.image}">`;
-        if (nextLine.startsWith("[图注]")) {
-          const caption = formatInline(nextLine.slice(4).trim());
-          html += `<section style="${style.imageBlock}"><p style="margin:0;">${image}</p><p style="${style.pairedCaption}${style.caption}">${caption}</p></section>`;
-          index++;
-        } else {
-          html += `<p style="${style.imageBlock}">${image}</p>`;
-        }
+    } else if (line.startsWith("\\") && blockMarker.test(line.slice(1))) {
+      html += `<p style="${style.paragraph}">${formatInline(line.slice(1))}</p>`;
+    } else if (component) {
+      const rendered = renderComponent(component);
+      if (rendered) {
+        html += rendered;
+        index = component.end;
       } else {
         html += `<p style="${style.paragraph}">${escapeHTML(line)}</p>`;
       }
@@ -446,15 +694,6 @@ function generate() {
       html += `<${tag}${anchor} style="${headingStyle}">${content}</${tag}>`;
     } else if (line.startsWith("!!")) {
       html += `<p style="${style.highlight}">${formatInline(line.slice(2).trim())}</p>`;
-    } else if (line.startsWith("> ")) {
-      let source = "";
-      if (nextLine.startsWith("[出处]") && nextLine.slice(4).trim()) {
-        source = `<p style="${style.quoteSource}">${formatInline(nextLine.slice(4).trim())}</p>`;
-        index++;
-      }
-      html += `<blockquote style="${style.quote}"><p style="${style.quoteText}">${formatInline(line.slice(2))}</p>${source}</blockquote>`;
-    } else if (line.startsWith("[思考]") && line.slice(4).trim()) {
-      html += `<section style="${style.reflection}"><p style="${style.reflectionTitle}">思考提示</p><p style="${style.reflectionText}">${formatInline(line.slice(4).trim())}</p></section>`;
     } else if (line.startsWith("【") && line.endsWith("】")) {
       const label = line.replace(/[【】]/g, "");
       const marker = ["实践", "行动"].includes(label) ? style.actionLabel : "";
@@ -468,6 +707,7 @@ function generate() {
 
   if (list) html += `</${list}>`;
   output.innerHTML = html ? `<section style="${escapeHTML(style.container)}">${html}</section>` : "";
+  updateComponentTools();
 }
 
 function copyWithChapterLinks() {
