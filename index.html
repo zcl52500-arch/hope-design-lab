@@ -135,10 +135,10 @@ textarea::placeholder { color: #617078; }
   background: var(--hope-surface);
 }
 .article-preview {
-  width: min(100%, 414px);
+  width: min(100%, 434px);
   min-height: 100%;
   margin: auto;
-  padding: 24px 22px 32px;
+  padding: 28px 26px 40px;
   background: var(--hope-paper);
 }
 #article-title:empty { display: none; }
@@ -159,7 +159,7 @@ textarea::placeholder { color: #617078; }
   .pane { height: auto; min-height: 0; }
   textarea { flex: auto; height: 260px; }
   .preview { overflow: visible; }
-  .article-preview { padding-inline: 16px; }
+  .article-preview { padding-inline: clamp(16px, 5vw, 22px); }
 }
 </style>
 </head>
@@ -197,13 +197,15 @@ textarea::placeholder { color: #617078; }
         <li><code>###</code> 正文二级标题</li>
         <li><code>####</code> 正文三级标题</li>
         <li><code>!!</code> 金句</li>
-        <li><code>&gt;</code> 引用</li>
-        <li><code>【标签】</code></li>
+        <li><code>&gt;</code> 重点引语</li>
+        <li><code>[出处]</code> 接在引语下一行</li>
+        <li><code>[思考]</code> 提示内容</li>
+        <li><code>【标签】</code>（实践、行动用绿色标记）</li>
         <li><code>---</code> 分割线</li>
         <li><code>- * +</code> 列表</li>
         <li><code>1.</code> 自动列表</li>
         <li><code>[图片]</code> 链接</li>
-        <li><code>[图注]</code> 说明</li>
+        <li><code>[图注]</code> 接在图片下一行</li>
         <li><code>**粗体**</code></li>
       </ul>
     </details>
@@ -252,18 +254,25 @@ const standardArticle = {
   paragraph,
   headings: {
     h2: `margin:36px 0 10px;color:${hope.text};font-size:21px;line-height:1.45;font-weight:700;`,
-    h3: `margin:24px 0 10px;color:${hope.text};font-size:18px;line-height:1.5;font-weight:700;`,
-    h4: `margin:18px 0 8px;color:${hope.text};font-size:16px;line-height:1.55;font-weight:400;`
+    h3: `margin:26px 0 10px;color:${hope.text};font-size:18px;line-height:1.5;font-weight:700;`,
+    h4: `margin:18px 0 8px;color:${hope.text};font-size:15px;line-height:1.65;font-weight:400;`
   },
   subheadingText: "font-weight:600;",
   chapterRule: `width:28px;height:2px;background-color:${hope.yellow};margin:0 0 ${hope.paragraphGap};`,
-  quote: `margin:0 0 ${hope.paragraphGap};color:${hope.text};font-size:15px;line-height:${hope.bodyLeading};padding:0 0 0 13px;border-left:2px solid ${hope.blue};`,
+  quote: `margin:24px 0;padding:0 0 0 14px;border-left:2px solid ${hope.blue};`,
+  quoteText: `margin:0;${bodyText}`,
+  quoteSource: `margin:6px 0 0;color:${hope.muted};font-size:13px;line-height:1.6;`,
+  reflection: `margin:24px 0;padding:12px 15px 14px;background-color:${hope.surface};`,
+  reflectionTitle: `margin:0 0 4px;color:${hope.blue};font-size:14px;font-weight:700;line-height:1.6;`,
+  reflectionText: `margin:0;${bodyText}`,
   highlight: `${paragraph}padding:10px 14px;background-color:${hope.emphasis};font-weight:600;`,
-  imageBlock: "margin:20px 0 8px;",
-  image: "display:block;width:100%;max-width:100%;height:auto;border-radius:3px;",
-  caption: `margin:0 0 ${hope.paragraphGap};text-align:center;color:${hope.muted};font-size:13px;line-height:1.6;`,
+  imageBlock: "margin:24px 0;text-align:center;",
+  image: "display:block;width:100%;max-width:100%;height:auto;margin:0 auto;border-radius:2px;",
+  caption: `text-align:center;color:${hope.muted};font-size:13px;line-height:1.6;`,
+  pairedCaption: "margin:8px 0 0;padding:0 8px;",
   divider: `border:0;border-top:1px solid ${hope.divider};margin:26px 0;`,
   label: "margin:0 0 14px;color:#436E37;font-size:13px;line-height:1.6;font-weight:600;",
+  actionLabel: `border-left:2px solid ${hope.green};padding:0 0 0 8px;`,
   link: `color:${hope.blue};text-decoration:underline;`,
   list: `${paragraph}padding:0 0 0 24px;`,
   listMarker: { ol: "decimal", ul: "disc" },
@@ -359,7 +368,9 @@ function generate() {
     }
   }
 
-  for (const line of body) {
+  for (let index = 0; index < body.length; index++) {
+    const line = body[index];
+    const nextLine = body[index + 1] ?? "";
     const heading = /^(#{1,4}) +(.+)$/.exec(line);
     const numbered = /^\d+\./.exec(line);
     const bulleted = /^[-*+] /.test(line);
@@ -382,11 +393,20 @@ function generate() {
       const source = line.slice(4).trim();
       const url = safeURL(source.replace(/&amp;/gi, "&"), ["http:", "https:", "blob:", "data:"]);
       const imageURL = /^(?:https?:|blob:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i.test(url);
-      html += imageURL
-        ? `<p style="${standardArticle.imageBlock}"><img src="${escapeHTML(url)}" alt="" style="${standardArticle.image}"></p>`
-        : `<p style="${standardArticle.paragraph}">${escapeHTML(line)}</p>`;
+      if (imageURL) {
+        const image = `<img src="${escapeHTML(url)}" alt="" style="${standardArticle.image}">`;
+        if (nextLine.startsWith("[图注]")) {
+          const caption = formatInline(nextLine.slice(4).trim());
+          html += `<section style="${standardArticle.imageBlock}"><p style="margin:0;">${image}</p><p style="${standardArticle.pairedCaption}${standardArticle.caption}">${caption}</p></section>`;
+          index++;
+        } else {
+          html += `<p style="${standardArticle.imageBlock}">${image}</p>`;
+        }
+      } else {
+        html += `<p style="${standardArticle.paragraph}">${escapeHTML(line)}</p>`;
+      }
     } else if (line.startsWith("[图注]")) {
-      html += `<p style="${standardArticle.caption}">${formatInline(line.slice(4).trim())}</p>`;
+      html += `<p style="margin:0 0 ${hope.paragraphGap};${standardArticle.caption}">${formatInline(line.slice(4).trim())}</p>`;
     } else if (heading) {
       const level = Math.max(2, heading[1].length);
       const tag = `h${level}`;
@@ -406,9 +426,18 @@ function generate() {
     } else if (line.startsWith("!!")) {
       html += `<p style="${standardArticle.highlight}">${formatInline(line.slice(2).trim())}</p>`;
     } else if (line.startsWith("> ")) {
-      html += `<blockquote style="${standardArticle.quote}">${formatInline(line.slice(2))}</blockquote>`;
+      let source = "";
+      if (nextLine.startsWith("[出处]") && nextLine.slice(4).trim()) {
+        source = `<p style="${standardArticle.quoteSource}">${formatInline(nextLine.slice(4).trim())}</p>`;
+        index++;
+      }
+      html += `<blockquote style="${standardArticle.quote}"><p style="${standardArticle.quoteText}">${formatInline(line.slice(2))}</p>${source}</blockquote>`;
+    } else if (line.startsWith("[思考]") && line.slice(4).trim()) {
+      html += `<section style="${standardArticle.reflection}"><p style="${standardArticle.reflectionTitle}">思考提示</p><p style="${standardArticle.reflectionText}">${formatInline(line.slice(4).trim())}</p></section>`;
     } else if (line.startsWith("【") && line.endsWith("】")) {
-      html += `<p style="${standardArticle.label}">${formatInline(line.replace(/[【】]/g, ""))}</p>`;
+      const label = line.replace(/[【】]/g, "");
+      const marker = ["实践", "行动"].includes(label) ? standardArticle.actionLabel : "";
+      html += `<p style="${standardArticle.label}${marker}">${formatInline(label)}</p>`;
     } else if (line === "---") {
       html += `<hr style="${standardArticle.divider}">`;
     } else {
