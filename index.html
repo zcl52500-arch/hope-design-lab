@@ -6,17 +6,15 @@
 <title>HOPE Design Lab</title>
 <style>
 :root {
-  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  color: #39464e;
-  background: #f5f7f8;
-  --line: #e8ecef;
-  --blue: #007cc3;
+  font-family: var(--hope-font);
+  color: var(--hope-text);
+  background: var(--hope-surface);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 header {
-  background: #fff;
-  border-bottom: 1px solid var(--line);
+  background: var(--hope-paper);
+  border-bottom: 1px solid var(--hope-divider);
 }
 .toolbar {
   max-width: 1360px;
@@ -29,7 +27,7 @@ header {
   gap: 14px;
 }
 .brand {
-  border-left: 3px solid #f8d308;
+  border-left: 3px solid var(--hope-yellow);
   padding-left: 12px;
   min-width: 0;
 }
@@ -40,17 +38,17 @@ button {
   min-height: 40px;
   border: 1px solid #d7dfe4;
   border-radius: 5px;
-  background: #fff;
-  color: #39464e;
+  background: var(--hope-paper);
+  color: var(--hope-text);
   padding: 0 13px;
   font: 600 13px/1.2 system-ui, sans-serif;
   white-space: nowrap;
   cursor: pointer;
 }
-button:hover { background: #f5f7f8; }
-.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+button:hover { background: var(--hope-surface); }
+.primary { background: var(--hope-blue); border-color: var(--hope-blue); color: var(--hope-paper); }
 .primary:hover { background: #006ca9; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+:focus-visible { outline: 2px solid var(--hope-blue); outline-offset: -2px; }
 main {
   max-width: 1360px;
   margin: auto;
@@ -65,15 +63,15 @@ main {
   min-height: 520px;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  background: #fff;
+  border: 1px solid var(--hope-divider);
+  background: var(--hope-paper);
   border-radius: 8px;
   overflow: hidden;
 }
 .pane-header {
   padding: 15px 20px;
   min-height: 54px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--hope-divider);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -88,8 +86,8 @@ main {
 .pane-header span { font-size: 12px; color: #617078; }
 .hint {
   padding: 12px 20px;
-  border-bottom: 1px solid var(--line);
-  background: #f5f7f8;
+  border-bottom: 1px solid var(--hope-divider);
+  background: var(--hope-surface);
   color: #617078;
   font-size: 12px;
   line-height: 1.8;
@@ -102,7 +100,7 @@ main {
   flex-wrap: wrap;
   gap: 2px 16px;
 }
-.hint code { color: #39464e; }
+.hint code { color: var(--hope-text); }
 summary { cursor: pointer; width: fit-content; }
 textarea {
   flex: 1;
@@ -111,10 +109,10 @@ textarea {
   border: 0;
   padding: 20px;
   font-family: inherit;
-  font-size: 15px;
-  line-height: 1.9;
+  font-size: var(--hope-body-size);
+  line-height: var(--hope-body-leading);
   color: inherit;
-  background: #fff;
+  background: var(--hope-paper);
   resize: none;
 }
 textarea::placeholder { color: #617078; }
@@ -122,21 +120,14 @@ textarea::placeholder { color: #617078; }
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background: #f5f7f8;
+  background: var(--hope-surface);
 }
 .article-preview {
   width: min(100%, 414px);
   min-height: 100%;
   margin: auto;
   padding: 24px 22px 32px;
-  background: #fff;
-}
-#article-title {
-  margin: 0 0 22px;
-  color: #24343e;
-  font-size: 26px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+  background: var(--hope-paper);
 }
 #article-title:empty { display: none; }
 .article-preview:has(#article-title:empty):has(#output:empty)::before {
@@ -213,15 +204,70 @@ const input = document.getElementById("input");
 const articleTitle = document.getElementById("article-title");
 const output = document.getElementById("output");
 
-// Article styles are inline so the clipboard fragment can travel without the app CSS.
-const articleStyle = "font-family:system-ui,-apple-system,PingFang SC,Microsoft YaHei,sans-serif;color:#39464E;font-size:16px;line-height:1.9;overflow-wrap:break-word;word-wrap:break-word;";
-const paragraphStyle = "margin:0 0 18px;color:#39464E;font-size:16px;line-height:1.9;";
-const headingStyles = {
-  h2: "margin:30px 0 10px;color:#39464E;font-size:21px;line-height:1.45;font-weight:600;",
-  h3: "margin:24px 0 10px;color:#39464E;font-size:18px;line-height:1.5;font-weight:700;",
-  h4: "margin:18px 0 8px;color:#39464E;font-size:16px;line-height:1.55;font-weight:700;"
+// The editor and standard article share these design values. Body HTML gets
+// resolved inline declarations so it does not depend on this page's CSS.
+const hope = {
+  font: 'system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
+  blue: "#007CC3",
+  yellow: "#F8D308",
+  green: "#53A23C",
+  text: "#39464E",
+  muted: "#7C878D",
+  paper: "#FFFFFF",
+  surface: "#F5F7F8",
+  divider: "#E8ECEF",
+  emphasis: "#FFF9D9",
+  bodySize: "16px",
+  bodyLeading: "1.9",
+  paragraphGap: "20px"
 };
-const chapterRule = '<section style="width:28px;height:2px;background-color:#F8D308;margin:0 0 18px;"></section>';
+
+const bodyText = `color:${hope.text};font-size:${hope.bodySize};line-height:${hope.bodyLeading};`;
+const paragraph = `margin:0 0 ${hope.paragraphGap};${bodyText}`;
+const standardArticle = {
+  container: `font-family:${hope.font};${bodyText}overflow-wrap:break-word;word-wrap:break-word;`,
+  title: `margin:0 0 ${hope.paragraphGap};color:#24343E;font-size:26px;line-height:1.4;font-weight:700;overflow-wrap:anywhere;`,
+  paragraph,
+  headings: {
+    h2: `margin:30px 0 10px;color:${hope.text};font-size:21px;line-height:1.45;font-weight:700;`,
+    h3: `margin:24px 0 10px;color:${hope.text};font-size:18px;line-height:1.5;font-weight:700;`,
+    h4: `margin:18px 0 8px;color:${hope.text};font-size:16px;line-height:1.55;font-weight:400;`
+  },
+  subheadingText: "font-weight:600;",
+  chapterRule: `width:28px;height:2px;background-color:${hope.yellow};margin:0 0 ${hope.paragraphGap};`,
+  quote: `margin:0 0 ${hope.paragraphGap};color:${hope.text};font-size:15px;line-height:${hope.bodyLeading};padding:0 0 0 13px;border-left:2px solid ${hope.blue};`,
+  highlight: `${paragraph}padding:10px 14px;background-color:${hope.emphasis};font-weight:600;`,
+  imageBlock: "margin:20px 0 8px;",
+  image: "display:block;width:100%;max-width:100%;height:auto;border-radius:3px;",
+  caption: `margin:0 0 ${hope.paragraphGap};text-align:center;color:${hope.muted};font-size:13px;line-height:1.6;`,
+  divider: `border:0;border-top:1px solid ${hope.divider};margin:26px 0;`,
+  label: "margin:0 0 14px;color:#436E37;font-size:13px;line-height:1.6;font-weight:600;",
+  link: `color:${hope.blue};text-decoration:underline;`,
+  list: `${paragraph}padding:0 0 0 24px;`,
+  listMarker: { ol: "decimal", ul: "disc" },
+  listItem: "margin:0 0 4px;",
+  contents: `margin:0 0 28px;padding:0 0 14px;border-bottom:1px solid ${hope.divider};`,
+  contentsTitle: "margin:0 0 8px;font-size:14px;font-weight:700;",
+  contentsEntry: `margin:0 0 4px;font-size:14px;line-height:1.65;color:${hope.text};`,
+  contentsNumber: `color:${hope.muted};`
+};
+
+const editorTheme = {
+  font: hope.font,
+  text: hope.text,
+  paper: hope.paper,
+  surface: hope.surface,
+  divider: hope.divider,
+  blue: hope.blue,
+  yellow: hope.yellow,
+  "body-size": hope.bodySize,
+  "body-leading": hope.bodyLeading
+};
+for (const [name, value] of Object.entries(editorTheme)) {
+  document.documentElement.style.setProperty(`--hope-${name}`, value);
+}
+articleTitle.style.cssText = standardArticle.title;
+
 const escapedCharacters = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
 
 function escapeHTML(text) {
@@ -254,7 +300,7 @@ function formatInline(text) {
     ]);
     html += parseBold(text.slice(offset, match.index));
     html += url
-      ? `<a href="${escapeHTML(url)}" style="color:#007CC3;text-decoration:underline;">${parseBold(label)}</a>`
+      ? `<a href="${escapeHTML(url)}" style="${standardArticle.link}">${parseBold(label)}</a>`
       : parseBold(source);
     offset = match.index + source.length;
   }
@@ -276,8 +322,8 @@ function generate() {
   let list = "";
 
   if (chapters.length > 1) {
-    const entries = chapters.map((line, index) => `<p style="margin:0 0 4px;font-size:14px;line-height:1.65;color:#39464E;"><span style="color:#7C878D;">${String(index + 1).padStart(2, "0")}</span> &nbsp;${formatInline(line.replace(/^#{1,2} +/, ""))}</p>`);
-    contents = `<section style="margin:0 0 28px;padding:0 0 14px;border-bottom:1px solid #E8ECEF;"><p style="margin:0 0 8px;font-size:14px;font-weight:700;">目录</p>${entries.join("")}</section>`;
+    const entries = chapters.map((line, index) => `<p style="${standardArticle.contentsEntry}"><span style="${standardArticle.contentsNumber}">${String(index + 1).padStart(2, "0")}</span> &nbsp;${formatInline(line.replace(/^#{1,2} +/, ""))}</p>`);
+    contents = `<section style="${standardArticle.contents}"><p style="${standardArticle.contentsTitle}">目录</p>${entries.join("")}</section>`;
   }
 
   for (const line of body) {
@@ -289,7 +335,7 @@ function generate() {
     if (list !== nextList) {
       if (list) html += `</${list}>`;
       if (nextList) {
-        html += `<${nextList} style="margin:0 0 18px;padding:0 0 0 24px;color:#39464E;font-size:16px;line-height:1.9;list-style-type:${numbered ? "decimal" : "disc"};">`;
+        html += `<${nextList} style="${standardArticle.list}list-style-type:${standardArticle.listMarker[nextList]};">`;
       }
       list = nextList;
     }
@@ -298,16 +344,16 @@ function generate() {
 
     if (list) {
       const item = numbered ? line.slice(numbered[0].length).trimStart() : line.slice(2);
-      html += `<li style="margin:0 0 4px;">${formatInline(item)}</li>`;
+      html += `<li style="${standardArticle.listItem}">${formatInline(item)}</li>`;
     } else if (line.startsWith("[图片]")) {
       const source = line.slice(4).trim();
       const url = safeURL(source.replace(/&amp;/gi, "&"), ["http:", "https:", "blob:", "data:"]);
       const imageURL = /^(?:https?:|blob:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i.test(url);
       html += imageURL
-        ? `<p style="margin:20px 0 8px;"><img src="${escapeHTML(url)}" alt="" style="display:block;width:100%;max-width:100%;height:auto;border-radius:3px;"></p>`
-        : `<p style="${paragraphStyle}">${escapeHTML(line)}</p>`;
+        ? `<p style="${standardArticle.imageBlock}"><img src="${escapeHTML(url)}" alt="" style="${standardArticle.image}"></p>`
+        : `<p style="${standardArticle.paragraph}">${escapeHTML(line)}</p>`;
     } else if (line.startsWith("[图注]")) {
-      html += `<p style="margin:0 0 20px;text-align:center;color:#7C878D;font-size:13px;line-height:1.6;">${formatInline(line.slice(4).trim())}</p>`;
+      html += `<p style="${standardArticle.caption}">${formatInline(line.slice(4).trim())}</p>`;
     } else if (heading) {
       const level = Math.max(2, heading[1].length);
       const tag = `h${level}`;
@@ -315,23 +361,28 @@ function generate() {
         html += contents;
         contents = "";
       }
-      html += `<${tag} style="${headingStyles[tag]}">${formatInline(heading[2])}</${tag}>`;
-      if (level === 2) html += chapterRule;
+      const headingText = formatInline(heading[2]);
+      // An inline span preserves the lighter weight when Chromium pastes the heading.
+      const content = level === 4
+        ? `<span style="${standardArticle.subheadingText}">${headingText}</span>`
+        : headingText;
+      html += `<${tag} style="${standardArticle.headings[tag]}">${content}</${tag}>`;
+      if (level === 2) html += `<section style="${standardArticle.chapterRule}"></section>`;
     } else if (line.startsWith("!!")) {
-      html += `<p style="${paragraphStyle}padding:10px 14px;background-color:#FFF9D9;font-weight:600;">${formatInline(line.slice(2).trim())}</p>`;
+      html += `<p style="${standardArticle.highlight}">${formatInline(line.slice(2).trim())}</p>`;
     } else if (line.startsWith("> ")) {
-      html += `<blockquote style="${paragraphStyle}padding:0 0 0 13px;border-left:2px solid #007CC3;">${formatInline(line.slice(2))}</blockquote>`;
+      html += `<blockquote style="${standardArticle.quote}">${formatInline(line.slice(2))}</blockquote>`;
     } else if (line.startsWith("【") && line.endsWith("】")) {
-      html += `<p style="margin:0 0 14px;color:#436e37;font-size:13px;line-height:1.6;font-weight:600;">${formatInline(line.replace(/[【】]/g, ""))}</p>`;
+      html += `<p style="${standardArticle.label}">${formatInline(line.replace(/[【】]/g, ""))}</p>`;
     } else if (line === "---") {
-      html += '<hr style="border:0;border-top:1px solid #E8ECEF;margin:26px 0;">';
+      html += `<hr style="${standardArticle.divider}">`;
     } else {
-      html += `<p style="${paragraphStyle}">${formatInline(line)}</p>`;
+      html += `<p style="${standardArticle.paragraph}">${formatInline(line)}</p>`;
     }
   }
 
   if (list) html += `</${list}>`;
-  output.innerHTML = html ? `<section style="${articleStyle}">${html}</section>` : "";
+  output.innerHTML = html ? `<section style="${escapeHTML(standardArticle.container)}">${html}</section>` : "";
 }
 
 async function copyHTML() {
