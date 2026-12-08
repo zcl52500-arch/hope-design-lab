@@ -184,6 +184,9 @@ textarea::placeholder { color: #617078; }
   font-size: 14px;
   line-height: 1.8;
 }
+@media (max-width: 480px) {
+  .style-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 740px) {
   .toolbar { min-height: 70px; padding: 12px 14px; }
   .brand h1 { font-size: 16px; }
@@ -247,9 +250,10 @@ textarea::placeholder { color: #617078; }
   <section class="pane">
     <div class="pane-header"><h2>实时预览</h2><span>公众号阅读宽度</span></div>
     <fieldset class="style-settings" aria-label="排版方案" onchange="generate()">
-      <label><input type="radio" name="article-style" value="a" autocomplete="off" checked><span>现有版 A</span></label>
+      <label><input type="radio" name="article-style" value="a" autocomplete="off"><span>现有版 A</span></label>
       <label><input type="radio" name="article-style" value="b" autocomplete="off"><span>清新编辑版 B</span></label>
       <label><input type="radio" name="article-style" value="c" autocomplete="off"><span>品牌编辑版 C</span></label>
+      <label><input type="radio" name="article-style" value="d" autocomplete="off" checked><span>独立刊物编辑版 D</span></label>
     </fieldset>
     <div class="preview">
       <article class="article-preview">
@@ -354,6 +358,16 @@ const articleStyles = {
     headings: { ...editorialArticle.headings, h2: `${editorialArticle.headings.h2}padding-left:12px;` },
     // The negative margin places a real 3px rule in the gutter and aligns wrapped text.
     chapterMarker: `<span aria-hidden="true" style="display:inline-block;width:0;height:19px;border-left:3px solid ${hope.yellow};margin:4px 9px 0 -12px;vertical-align:top;font-size:0;line-height:0;">&nbsp;</span>`
+  },
+  d: {
+    ...editorialArticle,
+    chapterNumber: `margin:48px 0 8px;color:${hope.blue};font-size:23px;font-weight:700;line-height:1.2;letter-spacing:0;`,
+    headings: {
+      ...editorialArticle.headings,
+      h2: `margin:0 0 20px;color:${hope.blue};font-size:22px;line-height:1.5;font-weight:400;text-align:left;`,
+      h3: `margin:28px 0 16px;color:${hope.text};font-size:18px;line-height:1.55;font-weight:400;`
+    },
+    headingText: { h2: "font-weight:600;", h3: "font-weight:600;" }
   }
 };
 
@@ -488,13 +502,18 @@ function generate() {
       if (level === 2) {
         html += contents;
         contents = "";
-        if (showContents) anchor = ` id="hope-chapter-${++chapterNumber}"`;
+        chapterNumber++;
+        if (showContents) anchor = ` id="hope-chapter-${chapterNumber}"`;
+        if (style.chapterNumber) {
+          const number = String(chapterNumber).padStart(2, "0");
+          html += `<p${anchor} style="${style.chapterNumber}">${number}</p>`;
+          anchor = "";
+        }
       }
       const headingText = formatInline(heading[2]);
-      // Keep the existing A subheading span for its 600 weight on rich-text paste.
-      const content = level === 4 && style.subheadingText
-        ? `<span style="${style.subheadingText}">${headingText}</span>`
-        : headingText;
+      // Use a span for intermediate heading weights that Chromium otherwise rounds on paste.
+      const textStyle = style.headingText?.[tag] ?? (level === 4 ? style.subheadingText : "");
+      const content = textStyle ? `<span style="${textStyle}">${headingText}</span>` : headingText;
       const marker = level === 2 ? (style.chapterMarker ?? "") : "";
       html += `<${tag}${anchor} style="${style.headings[tag]}">${marker}${content}</${tag}>`;
       if (level === 2 && style.chapterRule) html += `<section style="${style.chapterRule}"></section>`;
