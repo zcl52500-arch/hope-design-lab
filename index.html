@@ -1,347 +1,324 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>HOPE Design Lab v33.1</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOPE Design Lab</title>
 <style>
-body{
-margin:0;
-font-family:sans-serif;
-background:#f5f6f7;
-display:flex;
-flex-direction:column;
-height:100vh;
+:root {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #39464e;
+  background: #f5f7f8;
+  --line: #e8ecef;
+  --blue: #007cc3;
 }
-
-header{
-background:white;
-padding:14px 24px;
-border-bottom:1px solid #ddd;
-display:flex;
-justify-content:space-between;
-align-items:center;
+* { box-sizing: border-box; }
+body { margin: 0; }
+header {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
 }
-
-.main{
-display:grid;
-grid-template-columns:1fr 1fr;
-flex:1;
+.toolbar {
+  max-width: 1360px;
+  margin: auto;
+  min-height: 80px;
+  padding: 16px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
 }
-
-textarea{
-width:100%;
-height:100%;
-border:none;
-padding:30px;
-font-size:15px;
-outline:none;
-background:#fafafa;
-resize:none;
+.brand {
+  border-left: 3px solid #f8d308;
+  padding-left: 12px;
+  min-width: 0;
 }
-
-.preview{
-background:white;
-overflow:auto;
-padding:40px;
+.brand h1 { color: #24343e; font-size: 20px; line-height: 1.15; margin: 0 0 5px; }
+.brand p { color: #617078; font-size: 12px; margin: 0; }
+.actions { display: flex; gap: 8px; }
+button {
+  min-height: 40px;
+  border: 1px solid #d7dfe4;
+  border-radius: 5px;
+  background: #fff;
+  color: #39464e;
+  padding: 0 13px;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
 }
-
-button{
-background:#2E84C5;
-color:white;
-border:none;
-padding:8px 18px;
-border-radius:20px;
-cursor:pointer;
-font-weight:bold;
+button:hover { background: #f5f7f8; }
+.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.primary:hover { background: #006ca9; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+main {
+  max-width: 1360px;
+  margin: auto;
+  padding: 28px 32px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
 }
-
-.hint{
-background:#f7f8fa;
-padding:15px;
-font-size:13px;
-border-left:4px solid #76B92E;
-margin-bottom:10px;
-line-height:1.7;
+.pane {
+  min-width: 0;
+  height: calc(100dvh - 141px);
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pane-header {
+  padding: 15px 20px;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.pane-header h2, .pane-header label {
+  margin: 0;
+  color: #24343e;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pane-header span { font-size: 12px; color: #617078; }
+.hint {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: #f5f7f8;
+  color: #617078;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.hint ul {
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.hint code { color: #39464e; }
+summary { cursor: pointer; width: fit-content; }
+textarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  padding: 20px;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.9;
+  color: inherit;
+  background: #fff;
+  resize: none;
+}
+textarea::placeholder { color: #617078; }
+.preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #f5f7f8;
+}
+#output {
+  width: min(100%, 414px);
+  min-height: 100%;
+  margin: auto;
+  padding: 24px 22px 32px;
+  background: #fff;
+}
+#output:empty::before {
+  content: "在编辑区输入内容后，文章会显示在这里。";
+  display: block;
+  margin: 28px 0;
+  color: #617078;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.8;
+}
+@media (max-width: 740px) {
+  .toolbar { min-height: 70px; padding: 12px 14px; }
+  .brand h1 { font-size: 16px; }
+  button { padding: 0 9px; }
+  main { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 14px; }
+  .pane { height: auto; min-height: 0; }
+  textarea { flex: auto; height: 260px; }
+  .preview { overflow: visible; }
+  #output { padding-inline: 16px; }
 }
 </style>
 </head>
-
 <body>
-
 <header>
-<b>HOPE Design Lab v33.1</b>
-<div>
-<button onclick="copyHTML()">复制HTML</button>
-<button onclick="clearText()" style="background:#888;margin-left:10px;">清空</button>
-</div>
+  <div class="toolbar">
+    <div class="brand">
+      <h1>HOPE Design Lab</h1>
+      <p>公众号排版工具</p>
+    </div>
+    <div class="actions">
+      <button type="button" onclick="clearText()">清空</button>
+      <button type="button" class="primary" onclick="copyHTML()">复制 HTML</button>
+    </div>
+  </div>
 </header>
 
-<div class="main">
-
-<div style="display:flex;flex-direction:column">
-
-<div class="hint">
-# 标题<br>
-## 小标题<br>
-!! 金句<br>
-> 引用<br>
-【标签】<br>
---- 分割线<br>
-- * + 列表<br>
-1. 自动列表<br>
-[图片] url<br>
-[图注] 说明<br>
-**粗体**
-</div>
-
-<textarea id="input" oninput="generate()"></textarea>
-
-</div>
-
-<div id="output" class="preview"></div>
-
-</div>
+<main>
+  <section class="pane">
+    <div class="pane-header"><label for="input">文章编辑</label></div>
+    <details class="hint" open>
+      <summary>排版语法</summary>
+      <ul>
+        <li><code>#</code> 标题</li>
+        <li><code>##</code> 小标题</li>
+        <li><code>!!</code> 金句</li>
+        <li><code>&gt;</code> 引用</li>
+        <li><code>【标签】</code></li>
+        <li><code>---</code> 分割线</li>
+        <li><code>- * +</code> 列表</li>
+        <li><code>1.</code> 自动列表</li>
+        <li><code>[图片]</code> 链接</li>
+        <li><code>[图注]</code> 说明</li>
+        <li><code>**粗体**</code></li>
+      </ul>
+    </details>
+    <textarea id="input" placeholder="在这里输入或粘贴文章内容…" oninput="generate()"></textarea>
+  </section>
+  <section class="pane">
+    <div class="pane-header"><h2>实时预览</h2><span>公众号阅读宽度</span></div>
+    <div class="preview"><div id="output"></div></div>
+  </section>
+</main>
 
 <script>
+const input = document.getElementById("input");
+const output = document.getElementById("output");
 
-const partMap={
-1:"ONE",2:"TWO",3:"THREE",4:"FOUR",5:"FIVE",
-6:"SIX",7:"SEVEN",8:"EIGHT",9:"NINE",10:"TEN"
-};
+// Article styles are inline so the clipboard fragment can travel without the app CSS.
+const articleStyle = "font-family:system-ui,-apple-system,PingFang SC,Microsoft YaHei,sans-serif;color:#39464E;font-size:16px;line-height:1.9;overflow-wrap:break-word;word-wrap:break-word;";
+const paragraphStyle = "margin:0 0 18px;color:#39464E;font-size:16px;line-height:1.9;";
+const escapedCharacters = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
 
-function parseBold(t){
-return t.replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>");
+function escapeHTML(text) {
+  return text.replace(/[&<>"']/g, character => escapedCharacters[character]);
 }
 
-function generate(){
-
-let text=document.getElementById("input").value
-.replace(/\r/g,"")
-.replace(/\n{3,}/g,"\n\n");
-
-let lines=text.split("\n");
-
-let html="";
-let titles=[];
-let count=0;
-
-/* 扫描标题 */
-
-lines.forEach(l=>{
-if(l.startsWith("# ")){
-count++;
-titles.push({num:count,title:l.replace("# ","")});
-}
-});
-
-/* 目录 */
-
-if(titles.length>1){
-
-html+=`<p style="font-weight:bold;margin:20px 0;">目录</p>`;
-
-titles.forEach(t=>{
-html+=`<p style="margin:4px 0;color:#2E84C5;">
-${String(t.num).padStart(2,"0")} ${t.title}
-</p>`;
-});
-
-html+=`<p style="margin:20px 0;"></p>`;
+function safeURL(value, protocols) {
+  try {
+    const url = new URL(value.trim(), document.baseURI);
+    return protocols.includes(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
-/* 正文生成 */
-
-count=0;
-
-lines.forEach(line=>{
-
-line=line.trim();
-if(!line) return;
-
-line=parseBold(line);
-
-/* 图片 */
-
-if(line.startsWith("[图片]")){
-
-let url=line.replace("[图片]","").trim();
-
-html+=`<p style="text-align:center;margin:25px 0;">
-<img src="${url}" style="max-width:100%;border-radius:6px;">
-</p>`;
+function parseBold(text) {
+  return escapeHTML(text).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
 }
 
-/* 图注 */
+function formatInline(text) {
+  // Keep existing simple HTML links while treating all other markup as text.
+  const links = /<a\b[^<>]*?\s+href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))[^<>]*>(.*?)<\/a\s*>/gi;
+  let html = "";
+  let offset = 0;
 
-else if(line.startsWith("[图注]")){
+  for (const match of text.matchAll(links)) {
+    const [source, doubleQuoted, singleQuoted, unquoted, label] = match;
+    const url = safeURL((doubleQuoted ?? singleQuoted ?? unquoted).replace(/&amp;/gi, "&"), [
+      "http:", "https:", "mailto:", "tel:"
+    ]);
+    html += parseBold(text.slice(offset, match.index));
+    html += url
+      ? `<a href="${escapeHTML(url)}" style="color:#007CC3;text-decoration:underline;">${parseBold(label)}</a>`
+      : parseBold(source);
+    offset = match.index + source.length;
+  }
 
-let txt=line.replace("[图注]","").trim();
-
-html+=`<p style="text-align:center;color:#888;font-size:13px;margin-top:-15px;margin-bottom:25px;">
-${txt}
-</p>`;
+  return html + parseBold(text.slice(offset));
 }
 
-/* 一级标题 */
+function generate() {
+  const lines = input.value.replace(/\r/g, "").split("\n").map(line => line.trim());
+  const titles = lines.filter(line => line.startsWith("# "));
+  let html = "";
+  let list = "";
+  let titleCount = 0;
 
-else if(line.startsWith("# ")){
+  if (titles.length > 1) {
+    const entries = titles.map((line, index) => `<p style="margin:0 0 4px;font-size:14px;line-height:1.65;color:#39464E;"><span style="color:#7C878D;">${String(index + 1).padStart(2, "0")}</span> &nbsp;${formatInline(line.slice(2))}</p>`);
+    html += `<section style="margin:0 0 28px;padding:0 0 14px;border-bottom:1px solid #E8ECEF;"><p style="margin:0 0 8px;font-size:14px;font-weight:700;">目录</p>${entries.join("")}</section>`;
+  }
 
-count++;
+  for (const line of lines) {
+    const numbered = /^\d+\./.exec(line);
+    const bulleted = /^[-*+] /.test(line);
+    const nextList = numbered ? "ol" : bulleted ? "ul" : "";
 
-let t=line.replace("# ","");
+    if (list !== nextList) {
+      if (list) html += `</${list}>`;
+      if (nextList) {
+        html += `<${nextList} style="margin:0 0 18px;padding:0 0 0 24px;color:#39464E;font-size:16px;line-height:1.9;list-style-type:${numbered ? "decimal" : "disc"};">`;
+      }
+      list = nextList;
+    }
 
-let num=String(count).padStart(2,"0");
+    if (!line) continue;
 
-let part=partMap[count] || "SECTION";
+    if (list) {
+      const item = numbered ? line.slice(numbered[0].length).trimStart() : line.slice(2);
+      html += `<li style="margin:0 0 4px;">${formatInline(item)}</li>`;
+    } else if (line.startsWith("[图片]")) {
+      const source = line.slice(4).trim();
+      const url = safeURL(source.replace(/&amp;/gi, "&"), ["http:", "https:", "blob:", "data:"]);
+      const imageURL = /^(?:https?:|blob:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i.test(url);
+      html += imageURL
+        ? `<p style="margin:20px 0 8px;"><img src="${escapeHTML(url)}" alt="" style="display:block;width:100%;max-width:100%;height:auto;border-radius:3px;"></p>`
+        : `<p style="${paragraphStyle}">${escapeHTML(line)}</p>`;
+    } else if (line.startsWith("[图注]")) {
+      html += `<p style="margin:0 0 20px;text-align:center;color:#7C878D;font-size:13px;line-height:1.6;">${formatInline(line.slice(4).trim())}</p>`;
+    } else if (line.startsWith("# ")) {
+      const top = titleCount === 0 ? 0 : 32;
+      titleCount++;
+      html += `<h1 style="margin:${top}px 0 10px;font-size:25px;line-height:1.4;font-weight:700;color:#007CC3;">${formatInline(line.slice(2))}</h1><section style="width:28px;height:2px;background-color:#F8D308;margin:0 0 18px;"></section>`;
+    } else if (line.startsWith("## ")) {
+      html += `<h2 style="margin:26px 0 12px;padding-left:10px;border-left:2px solid #53A23C;font-size:19px;line-height:1.5;font-weight:700;color:#39464E;">${formatInline(line.slice(3))}</h2>`;
+    } else if (line.startsWith("!!")) {
+      html += `<p style="${paragraphStyle}padding:10px 14px;background-color:#FFF9D9;font-weight:600;">${formatInline(line.slice(2).trim())}</p>`;
+    } else if (line.startsWith("> ")) {
+      html += `<blockquote style="${paragraphStyle}padding:0 0 0 13px;border-left:2px solid #007CC3;">${formatInline(line.slice(2))}</blockquote>`;
+    } else if (line.startsWith("【") && line.endsWith("】")) {
+      html += `<p style="margin:0 0 14px;color:#436e37;font-size:13px;line-height:1.6;font-weight:600;">${formatInline(line.replace(/[【】]/g, ""))}</p>`;
+    } else if (line === "---") {
+      html += '<hr style="border:0;border-top:1px solid #E8ECEF;margin:26px 0;">';
+    } else {
+      html += `<p style="${paragraphStyle}">${formatInline(line)}</p>`;
+    }
+  }
 
-html+=`
-
-<p style="margin:50px 0 30px 0;line-height:1.2;">
-
-<span style="font-size:70px;font-weight:900;color:#E8F2DD;margin-right:10px;">
-${num}
-</span>
-
-<span style="display:inline-block;margin-right:6px;
-width:10px;height:10px;background:#FFD100;border-radius:50%;"></span>
-
-<span style="font-size:13px;font-weight:bold;color:#FFD100;letter-spacing:2px;">
-PART ${part}
-</span>
-
-<br>
-
-<span style="font-size:26px;font-weight:bold;color:#2E84C5;">
-${t}
-</span>
-
-<span style="color:#76B92E;font-size:28px;margin-left:8px;">
-↘
-</span>
-
-</p>
-`;
-
+  if (list) html += `</${list}>`;
+  output.innerHTML = html ? `<section style="${articleStyle}">${html}</section>` : "";
 }
 
-/* 二级标题 */
-
-else if(line.startsWith("## ")){
-
-let t=line.replace("## ","");
-
-html+=`<p style="border-left:4px solid #76B92E;padding-left:10px;font-size:20px;font-weight:bold;margin:30px 0 15px;color:#2E84C5;">
-${t}
-</p>`;
+async function copyHTML() {
+  try {
+    const html = new Blob([output.innerHTML], {type: "text/html"});
+    const plain = new Blob([output.innerText], {type: "text/plain"});
+    await navigator.clipboard.write([new ClipboardItem({"text/html": html, "text/plain": plain})]);
+    alert("复制成功");
+  } catch {
+    alert("复制失败，请检查浏览器的剪贴板权限。");
+  }
 }
 
-/* 金句 */
-
-else if(line.startsWith("!!")){
-
-let t=line.replace("!!","").trim();
-
-html+=`<p style="background:#FFD100;color:white;padding:12px 14px;border-radius:6px;line-height:1.9;margin:25px 0;">
-${t}
-</p>`;
+function clearText() {
+  input.value = "";
+  generate();
 }
 
-/* 引用 */
-
-else if(line.startsWith("> ")){
-
-let t=line.replace("> ","");
-
-html+=`<p style="border-left:4px solid #2E84C5;padding-left:12px;color:#555;margin:25px 0;line-height:1.9;">
-${t}
-</p>`;
-}
-
-/* 标签 */
-
-else if(line.startsWith("【") && line.endsWith("】")){
-
-let t=line.replace(/[【】]/g,"");
-
-html+=`<p style="margin:20px 0;">
-<span style="background:#2E84C5;color:white;padding:4px 14px;border-radius:20px;font-size:14px;">
-${t}
-</span>
-</p>`;
-}
-
-/* 分割线 */
-
-else if(line==="---"){
-
-html+=`<p style="text-align:center;margin:40px 0;">
-<span style="display:inline-block;width:8px;height:8px;background:#2E84C5;border-radius:50%;margin:0 5px;"></span>
-<span style="display:inline-block;width:12px;height:12px;background:#FFD100;border-radius:50%;margin:0 5px;"></span>
-<span style="display:inline-block;width:8px;height:8px;background:#76B92E;border-radius:50%;margin:0 5px;"></span>
-</p>`;
-}
-
-/* 列表 */
-
-else if(line.startsWith("- ")||line.startsWith("* ")||line.startsWith("+ ")){
-
-let color="#2E84C5";
-if(line.startsWith("* ")) color="#FFD100";
-if(line.startsWith("+ ")) color="#76B92E";
-
-let t=line.substring(2);
-
-html+=`<p style="margin:8px 0;line-height:2;">
-<span style="display:inline-block;width:8px;height:8px;background:${color};border-radius:50%;margin-right:8px;"></span>
-${t}
-</p>`;
-}
-
-/* 自动列表 */
-
-else if(/^\d+\./.test(line)){
-
-let t=line.replace(/^\d+\.\s*/,"");
-
-html+=`<p style="margin:8px 0;line-height:2;">
-<span style="display:inline-block;width:8px;height:8px;background:#2E84C5;border-radius:50%;margin-right:8px;"></span>
-${t}
-</p>`;
-}
-
-/* 正文 */
-
-else{
-
-html+=`<p style="line-height:2;font-size:16px;color:#333;margin:15px 0;text-align:justify;">
-${line}
-</p>`;
-}
-
-});
-
-document.getElementById("output").innerHTML=html;
-}
-
-function copyHTML(){
-
-let html=document.getElementById("output").innerHTML;
-
-let blob=new Blob([html],{type:"text/html"});
-let data=[new ClipboardItem({"text/html":blob})];
-
-navigator.clipboard.write(data);
-
-alert("复制成功");
-}
-
-function clearText(){
-document.getElementById("input").value="";
-document.getElementById("output").innerHTML="";
-}
-
+generate();
 </script>
-
 </body>
 </html>
