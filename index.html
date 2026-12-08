@@ -134,6 +134,18 @@ main {
   font: inherit;
 }
 .component-dialog textarea { height: 122px; resize: vertical; }
+.component-dialog input[type="file"] { padding: 5px; }
+.component-dialog input[type="file"]::file-selector-button {
+  padding: 6px 10px;
+  margin-right: 8px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--hope-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.component-image-name { margin: -6px 0 14px; font-size: 13px; overflow-wrap: anywhere; }
 .component-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .component-dialog__actions button { min-height: 36px; padding: 0 10px; }
 .hint {
@@ -280,7 +292,10 @@ textarea::placeholder { color: #617078; }
   <form id="component-form">
     <h2 id="component-heading"></h2>
     <div id="component-url-field" hidden>
-      <label for="component-url">图片链接</label>
+      <label for="component-file">从设备选择图片</label>
+      <input id="component-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp">
+      <p id="component-image-name" class="component-image-name" hidden></p>
+      <label for="component-url">或粘贴图片链接</label>
       <input id="component-url" type="text" inputmode="url" placeholder="https://…" autocomplete="off">
     </div>
     <div id="component-text-field">
@@ -308,6 +323,11 @@ const editComponentButton = document.getElementById("edit-component");
 const componentDialog = document.getElementById("component-dialog");
 const componentForm = document.getElementById("component-form");
 const componentURL = document.getElementById("component-url");
+const componentFile = document.getElementById("component-file");
+const componentImageName = document.getElementById("component-image-name");
+const saveComponentButton = document.getElementById("save-component");
+const localImages = new Map();
+let nextImageNumber = 1;
 const componentText = document.getElementById("component-text");
 const componentDetail = document.getElementById("component-detail");
 const componentLabels = {
@@ -434,6 +454,7 @@ function formatInline(text, allowLinks = true) {
 
 function imageSource(value) {
   if (!value.trim()) return "";
+  if (/^本地图片-\d+$/.test(value)) return localImages.get(value)?.url ?? "";
   const url = safeURL(value.replace(/&amp;/gi, "&"), ["http:", "https:", "blob:", "data:"]);
   return /^(?:https?:|blob:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i.test(url) ? url : "";
 }
@@ -532,18 +553,22 @@ function openComponent(type, component = null) {
   document.getElementById("component-detail-label").textContent = componentLabels[type].detail;
   document.getElementById("component-url-field").hidden = !isImage;
   document.getElementById("component-text-field").hidden = isImage;
-  componentURL.required = isImage;
   componentText.required = !isImage;
   componentForm.reset();
   componentURL.setCustomValidity("");
+  componentFile.setCustomValidity("");
   componentText.setCustomValidity("");
-  field.value = component?.text ?? "";
+  const currentImage = isImage ? localImages.get(component?.text) : null;
+  field.value = currentImage ? "" : (component?.text ?? "");
+  componentImageName.hidden = !currentImage;
+  componentImageName.textContent = currentImage ? "当前图片 · " + currentImage.name : "";
   componentDetail.value = component?.detail ?? "";
   document.getElementById("remove-component").hidden = !component;
   document.getElementById("unwrap-quote").hidden = !(component && type === "quote");
-  document.getElementById("save-component").textContent = component ? "保存" : "插入";
+  saveComponentButton.textContent = component ? "保存" : "插入";
+  saveComponentButton.disabled = false;
   componentDialog.showModal();
-  field.focus();
+  (isImage && !field.value ? componentFile : field).focus();
 }
 
 function writeComponent(replacement) {
@@ -561,14 +586,47 @@ function writeComponent(replacement) {
   generate();
 }
 
-componentForm.addEventListener("submit", event => {
+function readImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(reader.result), {once: true});
+    reader.addEventListener("error", () => reject(reader.error), {once: true});
+    reader.readAsDataURL(file);
+  });
+}
+
+componentForm.addEventListener("submit", async event => {
   event.preventDefault();
-  const { type } = activeComponent;
+  const operation = activeComponent;
+  const { type, component } = operation;
   const field = type === "image" ? componentURL : componentText;
-  const text = field.value.trim();
+  let text = field.value.trim();
+  if (type === "image") {
+    const file = componentFile.files[0];
+    if (file) {
+      saveComponentButton.disabled = true;
+      let url;
+      try {
+        url = imageSource(await readImageFile(file));
+      } catch {
+        url = "";
+      }
+      if (!componentDialog.open || activeComponent !== operation) return;
+      saveComponentButton.disabled = false;
+      if (!url) {
+        componentFile.setCustomValidity("无法读取图片，请选择 JPG、PNG、GIF、WebP、AVIF 或 BMP。");
+        componentFile.reportValidity();
+        return;
+      }
+      text = "本地图片-" + nextImageNumber++;
+      localImages.set(text, {name: file.name, url});
+    } else if (!text && localImages.has(component?.text)) {
+      text = component.text;
+    }
+  }
   const detail = componentDetail.value.trim();
   if (!text || (type === "image" && !imageSource(text))) {
-    field.setCustomValidity(type === "image" ? "请输入有效的图片链接。" : "请输入内容。");
+    field.setCustomValidity(type === "image" ? "请选择图片，或输入有效的图片链接。" : "请输入内容。");
     field.reportValidity();
     return;
   }
@@ -587,6 +645,15 @@ componentForm.addEventListener("submit", event => {
   writeComponent(replacement);
 });
 
+componentFile.addEventListener("change", () => {
+  componentFile.setCustomValidity("");
+  componentURL.setCustomValidity("");
+  if (componentFile.files.length) componentURL.value = "";
+});
+componentURL.addEventListener("input", () => {
+  componentFile.value = "";
+  componentFile.setCustomValidity("");
+});
 for (const field of [componentURL, componentText]) {
   field.addEventListener("input", () => field.setCustomValidity(""));
 }
@@ -748,6 +815,7 @@ async function copyHTML() {
 
 function clearText() {
   input.value = "";
+  localImages.clear();
   numberSetting.checked = true;
   contentsSetting.value = "off";
   generate();
