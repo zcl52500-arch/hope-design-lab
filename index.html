@@ -84,39 +84,11 @@ main {
   font-weight: 700;
 }
 .pane-header span { font-size: 12px; color: #617078; }
-.style-settings {
-  display: flex;
-  gap: 4px;
-  min-inline-size: 0;
-  padding: 8px 10px;
-  margin: 0;
-  border: 0;
-  border-bottom: 1px solid var(--hope-divider);
-}
-.style-settings label { flex: 1; cursor: pointer; }
-.style-settings input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  clip-path: inset(50%);
-}
-.style-settings span {
-  display: block;
-  padding: 7px 3px;
-  border-radius: 4px;
-  font-size: 12px;
-  text-align: center;
-}
-.style-settings input:checked + span {
-  color: var(--hope-blue);
-  background: var(--hope-surface);
-  font-weight: 600;
-}
-.style-settings input:focus-visible + span {
-  outline: 2px solid var(--hope-blue);
-  outline-offset: -2px;
-}
+.editor-header { flex-wrap: wrap; }
+.editor-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.number-setting { display: flex; align-items: center; gap: 4px; }
+.number-setting input { margin: 0; accent-color: var(--hope-blue); }
+.pane-header .number-setting { font-size: 12px; font-weight: 600; }
 .contents-setting { display: flex; align-items: center; gap: 6px; }
 .pane-header .contents-setting label { font-size: 12px; font-weight: 600; }
 .contents-setting select {
@@ -184,9 +156,6 @@ textarea::placeholder { color: #617078; }
   font-size: 14px;
   line-height: 1.8;
 }
-@media (max-width: 480px) {
-  .style-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 740px) {
   .toolbar { min-height: 70px; padding: 12px 14px; }
   .brand h1 { font-size: 16px; }
@@ -215,14 +184,20 @@ textarea::placeholder { color: #617078; }
 
 <main>
   <section class="pane">
-    <div class="pane-header">
+    <div class="pane-header editor-header">
       <label for="input">文章编辑</label>
-      <div class="contents-setting">
-        <label for="contents-setting">目录</label>
-        <select id="contents-setting" autocomplete="off" onchange="generate()">
-          <option value="off" selected>不显示目录</option>
-          <option value="on">显示目录</option>
-        </select>
+      <div class="editor-settings">
+        <label class="number-setting" for="number-setting">
+          <input type="checkbox" id="number-setting" autocomplete="off" checked onchange="generate()">
+          章节编号
+        </label>
+        <div class="contents-setting">
+          <label for="contents-setting">目录</label>
+          <select id="contents-setting" autocomplete="off" onchange="generate()">
+            <option value="off" selected>不显示目录</option>
+            <option value="on">显示目录</option>
+          </select>
+        </div>
       </div>
     </div>
     <details class="hint" open>
@@ -249,12 +224,6 @@ textarea::placeholder { color: #617078; }
   </section>
   <section class="pane">
     <div class="pane-header"><h2>实时预览</h2><span>公众号阅读宽度</span></div>
-    <fieldset class="style-settings" aria-label="排版方案" onchange="generate()">
-      <label><input type="radio" name="article-style" value="a" autocomplete="off"><span>现有版 A</span></label>
-      <label><input type="radio" name="article-style" value="b" autocomplete="off"><span>清新编辑版 B</span></label>
-      <label><input type="radio" name="article-style" value="c" autocomplete="off"><span>品牌编辑版 C</span></label>
-      <label><input type="radio" name="article-style" value="d" autocomplete="off" checked><span>独立刊物编辑版 D</span></label>
-    </fieldset>
     <div class="preview">
       <article class="article-preview">
         <h1 id="article-title"></h1>
@@ -266,6 +235,7 @@ textarea::placeholder { color: #617078; }
 
 <script>
 const input = document.getElementById("input");
+const numberSetting = document.getElementById("number-setting");
 const contentsSetting = document.getElementById("contents-setting");
 const articleTitle = document.getElementById("article-title");
 const output = document.getElementById("output");
@@ -284,24 +254,24 @@ const hope = {
   divider: "#E8ECEF",
   emphasis: "#FFF9D9",
   bodySize: "16px",
-  bodyLeading: "1.9",
-  paragraphGap: "20px"
+  bodyLeading: "1.9"
 };
 
-const bodyText = `color:${hope.text};font-size:${hope.bodySize};line-height:${hope.bodyLeading};`;
-const paragraph = `margin:0 0 ${hope.paragraphGap};${bodyText}`;
-const standardArticle = {
-  container: `font-family:${hope.font};${bodyText}overflow-wrap:break-word;word-wrap:break-word;`,
-  title: `margin:0 0 ${hope.paragraphGap};color:#24343E;font-size:26px;line-height:1.4;font-weight:700;overflow-wrap:anywhere;`,
+const bodyText = `color:${hope.text};font-size:${hope.bodySize};font-weight:400;letter-spacing:0.5px;line-height:1.95;`;
+const paragraphGap = "24px";
+const paragraph = `margin:0 0 ${paragraphGap};${bodyText}`;
+const articleStyle = {
+  container: `font-family:${hope.font};${bodyText}background-color:${hope.paper};overflow-wrap:break-word;word-wrap:break-word;`,
+  title: "margin:0 0 24px;color:#24343E;font-size:25px;line-height:1.42;font-weight:600;overflow-wrap:anywhere;",
   paragraph,
-  paragraphGap: hope.paragraphGap,
+  paragraphGap,
+  chapterNumber: `margin:48px 0 8px;color:${hope.blue};font-size:23px;font-weight:600;line-height:1.2;letter-spacing:0;`,
   headings: {
-    h2: `margin:36px 0 10px;color:${hope.text};font-size:21px;line-height:1.45;font-weight:700;`,
-    h3: `margin:26px 0 10px;color:${hope.text};font-size:18px;line-height:1.5;font-weight:700;`,
-    h4: `margin:18px 0 8px;color:${hope.text};font-size:15px;line-height:1.65;font-weight:400;`
+    h2: `margin:0 0 20px;color:${hope.blue};font-size:21px;line-height:1.5;font-weight:500;text-align:left;`,
+    h3: `margin:28px 0 16px;color:${hope.text};font-size:18px;line-height:1.55;font-weight:400;`,
+    h4: `margin:20px 0 12px;color:${hope.text};font-size:16px;line-height:1.6;font-weight:500;`
   },
   subheadingText: "font-weight:600;",
-  chapterRule: `width:28px;height:2px;background-color:${hope.yellow};margin:0 0 ${hope.paragraphGap};`,
   quote: `margin:24px 0;padding:0 0 0 14px;border-left:2px solid ${hope.blue};`,
   quoteText: `margin:0;${bodyText}`,
   quoteSource: `margin:6px 0 0;color:${hope.muted};font-size:13px;line-height:1.6;`,
@@ -310,7 +280,7 @@ const standardArticle = {
   reflectionText: `margin:0;${bodyText}`,
   highlight: `${paragraph}padding:10px 14px;background-color:${hope.emphasis};font-weight:600;`,
   imageBlock: "margin:24px 0;text-align:center;",
-  image: "display:block;width:100%;max-width:100%;height:auto;margin:0 auto;border-radius:2px;",
+  image: "display:block;width:100%;max-width:100%;height:auto;margin:0 auto;",
   caption: `text-align:center;color:${hope.muted};font-size:13px;line-height:1.6;`,
   pairedCaption: "margin:8px 0 0;padding:0 8px;",
   divider: `border:0;border-top:1px solid ${hope.divider};margin:26px 0;`,
@@ -325,50 +295,6 @@ const standardArticle = {
   contentsEntry: "margin:0 0 6px;font-size:14px;line-height:1.65;",
   contentsLink: `color:${hope.text};text-decoration:underline;`,
   contentsNumber: `color:${hope.blue};`
-};
-
-const editorialBodyText = `color:${hope.text};font-size:${hope.bodySize};font-weight:400;letter-spacing:0.5px;line-height:1.95;`;
-const editorialParagraphGap = "24px";
-const editorialParagraph = `margin:0 0 ${editorialParagraphGap};${editorialBodyText}`;
-const editorialArticle = {
-  ...standardArticle,
-  container: `font-family:${hope.font};${editorialBodyText}background-color:${hope.paper};overflow-wrap:break-word;word-wrap:break-word;`,
-  title: "margin:0 0 24px;color:#24343E;font-size:25px;line-height:1.42;font-weight:600;overflow-wrap:anywhere;",
-  paragraph: editorialParagraph,
-  paragraphGap: editorialParagraphGap,
-  headings: {
-    h2: `margin:40px 0 20px;color:${hope.blue};font-size:19px;line-height:1.5;font-weight:500;`,
-    h3: `margin:28px 0 16px;color:${hope.text};font-size:17px;line-height:1.55;font-weight:500;`,
-    h4: `margin:20px 0 12px;color:${hope.text};font-size:16px;line-height:1.6;font-weight:500;`
-  },
-  subheadingText: "",
-  chapterRule: "",
-  quoteText: `margin:0;${editorialBodyText}`,
-  reflectionText: `margin:0;${editorialBodyText}`,
-  highlight: `${editorialParagraph}padding:10px 14px;background-color:${hope.emphasis};font-weight:600;`,
-  image: "display:block;width:100%;max-width:100%;height:auto;margin:0 auto;",
-  list: `${editorialParagraph}padding:0 0 0 24px;`
-};
-
-const articleStyles = {
-  a: standardArticle,
-  b: editorialArticle,
-  c: {
-    ...editorialArticle,
-    headings: { ...editorialArticle.headings, h2: `${editorialArticle.headings.h2}padding-left:12px;` },
-    // The negative margin places a real 3px rule in the gutter and aligns wrapped text.
-    chapterMarker: `<span aria-hidden="true" style="display:inline-block;width:0;height:19px;border-left:3px solid ${hope.yellow};margin:4px 9px 0 -12px;vertical-align:top;font-size:0;line-height:0;">&nbsp;</span>`
-  },
-  d: {
-    ...editorialArticle,
-    chapterNumber: `margin:48px 0 8px;color:${hope.blue};font-size:23px;font-weight:700;line-height:1.2;letter-spacing:0;`,
-    headings: {
-      ...editorialArticle.headings,
-      h2: `margin:0 0 20px;color:${hope.blue};font-size:22px;line-height:1.5;font-weight:400;text-align:left;`,
-      h3: `margin:28px 0 16px;color:${hope.text};font-size:18px;line-height:1.55;font-weight:400;`
-    },
-    headingText: { h2: "font-weight:600;", h3: "font-weight:600;" }
-  }
 };
 
 const editorTheme = {
@@ -418,7 +344,7 @@ function formatInline(text, allowLinks = true) {
     ]);
     html += parseBold(text.slice(offset, match.index));
     if (url && allowLinks) {
-      html += `<a href="${escapeHTML(url)}" style="${standardArticle.link}">${parseBold(label)}</a>`;
+      html += `<a href="${escapeHTML(url)}" style="${articleStyle.link}">${parseBold(label)}</a>`;
     } else {
       html += parseBold(url ? label : source);
     }
@@ -429,7 +355,7 @@ function formatInline(text, allowLinks = true) {
 }
 
 function generate() {
-  const style = articleStyles[document.querySelector('input[name="article-style"]:checked').value];
+  const style = articleStyle;
   articleTitle.style.cssText = style.title;
   const lines = input.value.replace(/\r/g, "").split("\n").map(line => line.trim());
   const articleTitleIndex = lines.findIndex(line => line.startsWith("# "));
@@ -438,6 +364,7 @@ function generate() {
 
   const body = lines.filter((line, index) => index !== articleTitleIndex);
   const showContents = contentsSetting.value === "on";
+  const showNumbers = numberSetting.checked;
   let contents = "";
   let chapterNumber = 0;
   let html = "";
@@ -499,24 +426,24 @@ function generate() {
       const level = Math.max(2, heading[1].length);
       const tag = `h${level}`;
       let anchor = "";
+      let headingStyle = style.headings[tag];
       if (level === 2) {
         html += contents;
         contents = "";
         chapterNumber++;
         if (showContents) anchor = ` id="hope-chapter-${chapterNumber}"`;
-        if (style.chapterNumber) {
+        if (showNumbers) {
           const number = String(chapterNumber).padStart(2, "0");
           html += `<p${anchor} style="${style.chapterNumber}">${number}</p>`;
           anchor = "";
+        } else {
+          headingStyle += "margin-top:48px;";
         }
       }
       const headingText = formatInline(heading[2]);
-      // Use a span for intermediate heading weights that Chromium otherwise rounds on paste.
-      const textStyle = style.headingText?.[tag] ?? (level === 4 ? style.subheadingText : "");
-      const content = textStyle ? `<span style="${textStyle}">${headingText}</span>` : headingText;
-      const marker = level === 2 ? (style.chapterMarker ?? "") : "";
-      html += `<${tag}${anchor} style="${style.headings[tag]}">${marker}${content}</${tag}>`;
-      if (level === 2 && style.chapterRule) html += `<section style="${style.chapterRule}"></section>`;
+      // Keep the subheading's intermediate weight when Chromium pastes the heading.
+      const content = level === 3 ? `<span style="${style.subheadingText}">${headingText}</span>` : headingText;
+      html += `<${tag}${anchor} style="${headingStyle}">${content}</${tag}>`;
     } else if (line.startsWith("!!")) {
       html += `<p style="${style.highlight}">${formatInline(line.slice(2).trim())}</p>`;
     } else if (line.startsWith("> ")) {
@@ -581,6 +508,7 @@ async function copyHTML() {
 
 function clearText() {
   input.value = "";
+  numberSetting.checked = true;
   contentsSetting.value = "off";
   generate();
 }
