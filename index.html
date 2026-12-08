@@ -124,14 +124,22 @@ textarea::placeholder { color: #617078; }
   overflow: auto;
   background: #f5f7f8;
 }
-#output {
+.article-preview {
   width: min(100%, 414px);
   min-height: 100%;
   margin: auto;
   padding: 24px 22px 32px;
   background: #fff;
 }
-#output:empty::before {
+#article-title {
+  margin: 0 0 22px;
+  color: #24343e;
+  font-size: 26px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#article-title:empty { display: none; }
+.article-preview:has(#article-title:empty):has(#output:empty)::before {
   content: "在编辑区输入内容后，文章会显示在这里。";
   display: block;
   margin: 28px 0;
@@ -148,7 +156,7 @@ textarea::placeholder { color: #617078; }
   .pane { height: auto; min-height: 0; }
   textarea { flex: auto; height: 260px; }
   .preview { overflow: visible; }
-  #output { padding-inline: 16px; }
+  .article-preview { padding-inline: 16px; }
 }
 </style>
 </head>
@@ -161,7 +169,7 @@ textarea::placeholder { color: #617078; }
     </div>
     <div class="actions">
       <button type="button" onclick="clearText()">清空</button>
-      <button type="button" class="primary" onclick="copyHTML()">复制 HTML</button>
+      <button type="button" class="primary" onclick="copyHTML()">复制正文 HTML</button>
     </div>
   </div>
 </header>
@@ -172,8 +180,10 @@ textarea::placeholder { color: #617078; }
     <details class="hint" open>
       <summary>排版语法</summary>
       <ul>
-        <li><code>#</code> 标题</li>
-        <li><code>##</code> 小标题</li>
+        <li><code>#</code> 文章标题（仅预览）</li>
+        <li><code>##</code> 正文一级标题</li>
+        <li><code>###</code> 正文二级标题</li>
+        <li><code>####</code> 正文三级标题</li>
         <li><code>!!</code> 金句</li>
         <li><code>&gt;</code> 引用</li>
         <li><code>【标签】</code></li>
@@ -189,17 +199,29 @@ textarea::placeholder { color: #617078; }
   </section>
   <section class="pane">
     <div class="pane-header"><h2>实时预览</h2><span>公众号阅读宽度</span></div>
-    <div class="preview"><div id="output"></div></div>
+    <div class="preview">
+      <article class="article-preview">
+        <h1 id="article-title"></h1>
+        <div id="output"></div>
+      </article>
+    </div>
   </section>
 </main>
 
 <script>
 const input = document.getElementById("input");
+const articleTitle = document.getElementById("article-title");
 const output = document.getElementById("output");
 
 // Article styles are inline so the clipboard fragment can travel without the app CSS.
 const articleStyle = "font-family:system-ui,-apple-system,PingFang SC,Microsoft YaHei,sans-serif;color:#39464E;font-size:16px;line-height:1.9;overflow-wrap:break-word;word-wrap:break-word;";
 const paragraphStyle = "margin:0 0 18px;color:#39464E;font-size:16px;line-height:1.9;";
+const headingStyles = {
+  h2: "margin:30px 0 10px;color:#39464E;font-size:21px;line-height:1.45;font-weight:600;",
+  h3: "margin:24px 0 10px;color:#39464E;font-size:18px;line-height:1.5;font-weight:700;",
+  h4: "margin:18px 0 8px;color:#39464E;font-size:16px;line-height:1.55;font-weight:700;"
+};
+const chapterRule = '<section style="width:28px;height:2px;background-color:#F8D308;margin:0 0 18px;"></section>';
 const escapedCharacters = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
 
 function escapeHTML(text) {
@@ -242,17 +264,24 @@ function formatInline(text) {
 
 function generate() {
   const lines = input.value.replace(/\r/g, "").split("\n").map(line => line.trim());
-  const titles = lines.filter(line => line.startsWith("# "));
+  const articleTitleIndex = lines.findIndex(line => line.startsWith("# "));
+  const title = articleTitleIndex < 0 ? "" : lines[articleTitleIndex].slice(2).trim();
+  articleTitle.innerHTML = parseBold(title);
+
+  const body = lines.filter((line, index) => index !== articleTitleIndex);
+  // Additional single-hash headings from older drafts remain body chapters.
+  const chapters = body.filter(line => /^#{1,2} /.test(line));
+  let contents = "";
   let html = "";
   let list = "";
-  let titleCount = 0;
 
-  if (titles.length > 1) {
-    const entries = titles.map((line, index) => `<p style="margin:0 0 4px;font-size:14px;line-height:1.65;color:#39464E;"><span style="color:#7C878D;">${String(index + 1).padStart(2, "0")}</span> &nbsp;${formatInline(line.slice(2))}</p>`);
-    html += `<section style="margin:0 0 28px;padding:0 0 14px;border-bottom:1px solid #E8ECEF;"><p style="margin:0 0 8px;font-size:14px;font-weight:700;">目录</p>${entries.join("")}</section>`;
+  if (chapters.length > 1) {
+    const entries = chapters.map((line, index) => `<p style="margin:0 0 4px;font-size:14px;line-height:1.65;color:#39464E;"><span style="color:#7C878D;">${String(index + 1).padStart(2, "0")}</span> &nbsp;${formatInline(line.replace(/^#{1,2} +/, ""))}</p>`);
+    contents = `<section style="margin:0 0 28px;padding:0 0 14px;border-bottom:1px solid #E8ECEF;"><p style="margin:0 0 8px;font-size:14px;font-weight:700;">目录</p>${entries.join("")}</section>`;
   }
 
-  for (const line of lines) {
+  for (const line of body) {
+    const heading = /^(#{1,4}) +(.+)$/.exec(line);
     const numbered = /^\d+\./.exec(line);
     const bulleted = /^[-*+] /.test(line);
     const nextList = numbered ? "ol" : bulleted ? "ul" : "";
@@ -279,12 +308,15 @@ function generate() {
         : `<p style="${paragraphStyle}">${escapeHTML(line)}</p>`;
     } else if (line.startsWith("[图注]")) {
       html += `<p style="margin:0 0 20px;text-align:center;color:#7C878D;font-size:13px;line-height:1.6;">${formatInline(line.slice(4).trim())}</p>`;
-    } else if (line.startsWith("# ")) {
-      const top = titleCount === 0 ? 0 : 32;
-      titleCount++;
-      html += `<h1 style="margin:${top}px 0 10px;font-size:25px;line-height:1.4;font-weight:700;color:#007CC3;">${formatInline(line.slice(2))}</h1><section style="width:28px;height:2px;background-color:#F8D308;margin:0 0 18px;"></section>`;
-    } else if (line.startsWith("## ")) {
-      html += `<h2 style="margin:26px 0 12px;padding-left:10px;border-left:2px solid #53A23C;font-size:19px;line-height:1.5;font-weight:700;color:#39464E;">${formatInline(line.slice(3))}</h2>`;
+    } else if (heading) {
+      const level = Math.max(2, heading[1].length);
+      const tag = `h${level}`;
+      if (level === 2) {
+        html += contents;
+        contents = "";
+      }
+      html += `<${tag} style="${headingStyles[tag]}">${formatInline(heading[2])}</${tag}>`;
+      if (level === 2) html += chapterRule;
     } else if (line.startsWith("!!")) {
       html += `<p style="${paragraphStyle}padding:10px 14px;background-color:#FFF9D9;font-weight:600;">${formatInline(line.slice(2).trim())}</p>`;
     } else if (line.startsWith("> ")) {
@@ -303,6 +335,11 @@ function generate() {
 }
 
 async function copyHTML() {
+  if (!output.hasChildNodes()) {
+    alert("暂无正文可复制。");
+    return;
+  }
+
   try {
     const html = new Blob([output.innerHTML], {type: "text/html"});
     const plain = new Blob([output.innerText], {type: "text/plain"});
